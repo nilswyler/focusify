@@ -142,3 +142,15 @@ The player embeds the verified MP3s so that Chrome can process them offline with
 - **M** cycles Off, Low, Medium and High. Both mixes start with the same High preset. Switching the amount keeps the playhead and oscillator running.
 - The app and the player share the 16 Hz Focus preset and 200–1000 Hz band. The depth control goes from 0 to 36% in steps of 12%. The preview uses the decoded master and 1 dB of gain reduction across all settings. Check peak headroom for new masters before auditioning them. The preview omits the app's final synthesizer saturation stage.
 - The browser smoke test compares both channels against the desktop filter at 44.1 and 48 kHz, then verifies the local media signal, live controls, A/B position and rating export.
+
+## Screen stereo sources before arranging
+
+Run this on the reviewed source files before normalizing or converting channel counts.
+
+```sh
+"$PY" tools/listening/stereo.py "$ROOT/selection.json" "$ROOT/originals" > "$ROOT/stereo.json"
+```
+
+The report separates mono files, identical channels, silent channels and very narrow mixes. A side-to-mid energy ratio of −24 dB or less triggers the narrow flag. Negative correlation calls for a mono listening check. These are screening heuristics. The measurements cannot establish how a producer recorded or mixed the music.
+
+For movement, `balanceSpanDb` measures the 10th to 90th percentile range of left/right level differences from 180 to 7500 Hz. It uses quarter-second windows within 30 dB of the strongest window. Low values can also occur in spacious mixes with steady channel balance. Audition before choosing or rejecting a recording.
