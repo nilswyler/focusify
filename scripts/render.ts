@@ -2,10 +2,20 @@ import { closeSync, mkdirSync, openSync, readFileSync, writeSync } from "node:fs
 import { join } from "node:path"
 import { loadBank } from "../src/audio/bank"
 import { Engine } from "../src/audio/engine"
-import { type Genre, genres, levels } from "../src/shared/catalog"
+import { initial, modulation } from "../src/shared/state"
+import { activities, modes, type Genre, genres, levels } from "../src/shared/catalog"
 const bank = loadBank(new Uint8Array(readFileSync("public/chamber.pcm")).buffer)
-const [dest = "samples", seconds = "90", which = "all", level = "all", seed = "704"] =
-  process.argv.slice(2)
+const [
+  dest = "samples",
+  seconds = "90",
+  which = "all",
+  level = "all",
+  seed = "704",
+  modeName = "Focus",
+] = process.argv.slice(2)
+const mode = modes.find((m) => m === modeName)
+if (!mode) throw Error("Unknown listening mode")
+const selected = mode
 const sr = 44100,
   duration = Number(seconds)
 if (!Number.isInteger(duration) || duration < 1 || duration > 5400)
@@ -13,10 +23,13 @@ if (!Number.isInteger(duration) || duration < 1 || duration > 5400)
 mkdirSync(dest, { recursive: true })
 function render(genre: Genre, i: number) {
   const name = join(dest, `${genre} - ${levels[i]}.wav`)
-  const e = new Engine({ genre, seed: +seed, activity: "Deep Work", mode: "Focus" }, bank, sr, {
-    hz: 9,
-    depth: [0, 0.06, 0.12, 0.2][i],
-  })
+  const pulse = modulation({ ...initial().prefs.sound[selected], amount: i })
+  const e = new Engine(
+    { genre, seed: +seed, activity: activities[selected][0], mode: selected },
+    bank,
+    sr,
+    pulse,
+  )
   const h = Buffer.alloc(44)
   h.write("RIFF")
   h.writeUInt32LE(duration * sr * 4 + 36, 4)
