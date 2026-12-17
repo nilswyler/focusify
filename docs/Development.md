@@ -1,4 +1,4 @@
-# Building focusify
+# Building Focusify
 
 Use an arm64 Mac with macOS 14.2+, a current Xcode command line toolchain, Git and Node 24 LTS with npm. The first install and packaging need network access to npm and Electron release archives. Runtime is offline. This procedure reproduces the build from locked dependencies, but timestamps, image layout and local signatures can change binary hashes.
 
@@ -15,7 +15,7 @@ Use `npm run smoke` on a logged-in macOS desktop. It opens a temporary profile, 
 ```sh
 npm run package
 hdiutil verify release/focusify-0.1.2-arm64.dmg
-codesign --verify --deep --strict release/focusify-darwin-arm64/focusify.app
+codesign --verify --deep --strict release/Focusify-darwin-arm64/Focusify.app
 ```
 
 The packaging script stages compiled content only. It builds a conventional ICNS from the original PNG, bundles the native executables beside app.asar, collects notices, applies an ad-hoc signature and creates a drag-to-Applications DMG. It does not use a developer account. A public notarized build needs a separate release-signing process. To test a built executable, pass its absolute path as `FOCUSIFY_BIN` to `node scripts/smoke.mjs`. Quit other instances first.

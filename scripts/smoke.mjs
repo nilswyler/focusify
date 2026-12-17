@@ -1,10 +1,10 @@
 import { _electron as electron } from "playwright"
-import { mkdtempSync, readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-const profile = mkdtempSync(join(tmpdir(), "focusify-"))
+const profile = realpathSync(mkdtempSync(join(tmpdir(), "focusify-")))
 console.log(profile)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const launch = async () =>
@@ -38,6 +38,9 @@ try {
     if (process.env.SHOTS)
       await w.screenshot({ scale: "css", path: join(process.env.SHOTS, `${name}.png`) })
   }
+  assert.equal(await page.title(), "Focusify")
+  assert.equal((await page.locator(".brand").innerText()).trim(), "focusify")
+  assert.equal(await app.evaluate(({ app }) => app.getPath("userData")), profile)
   await page.mouse.move(4, 80)
   await shot(page, "full")
   await page.locator("nav").getByText("Settings").click()

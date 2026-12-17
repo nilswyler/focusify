@@ -1,14 +1,14 @@
-# focusify
+# Focusify
 
 An open-source music player for Apple Silicon Macs. Choose an activity and a style, then let a new instrumental score unfold for a timer, a set of work intervals or as long as you like. The music is generated locally. There are no accounts, subscriptions, ads or analytics.
 
-focusify is an independent project inspired by [Brain.fm](https://www.brain.fm/).
+Focusify is an independent project inspired by [Brain.fm](https://www.brain.fm/).
 
-![The activity browser and player in focusify](docs/desktop.png)
+![The activity browser and player in Focusify](docs/desktop.png)
 
 ## Get started
 
-Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://github.com/nilswyler/focusify/releases) for builds. Open the disk image, drag **focusify** to Applications and launch it. Early builds are ad-hoc signed and lack Apple notarization. macOS can block a downloaded copy. You can also [build locally](docs/Development.md).
+Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://github.com/nilswyler/focusify/releases) for builds. Open the disk image, drag **Focusify** to Applications and launch it. Early builds are ad-hoc signed and lack Apple notarization. macOS can block a downloaded copy. You can also [build locally](docs/Development.md).
 
 - **Start** offers Focus, Relax, Sleep and Meditate. Choose an activity to start its suggested instrument mix. Each track has its own generated artwork that stays with it in your library. The note button in the player changes style. Explore lets you filter all eight.
 - **Menu bar** opens the compact player from the headphones with three bars. Navigation stays along the bottom. Use the downward chevron to browse, the miniature player to return, and the diagonal arrows to open the full window. Use **Window → Mini player** if space is tight in the menu bar. Right-click the status icon for transport and Quit. Closing the windows keeps the session running.
@@ -16,7 +16,7 @@ Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://gi
 - **Track changes** are instant by default. Choose **Settings → Playback → Crossfade** to blend compositions for 0.5–8 seconds.
 - **Timer** shows elapsed time with ∞ or time left in a timed session. Choose a preset, enter 1–720 minutes or try four 25-minute intervals separated by three 5-minute breaks. A soft chime marks the transitions and the music continues during breaks. Selecting a new duration or starting an activity resets the timer. Skipping compositions keeps it running.
 - **Library** remembers the last 100 distinct compositions and up to 100 favorites. A heart saves the musical seed, activity and style. Reopening the app restores the session paused, near the last bar.
-- **Modulation** adds an adjustable pulse to a range of frequencies in the mix. Focus starts at 16 Hz. Sleep uses a slow 0.5 Hz pulse when enabled. Compare Off, Low, Medium and High. Each listening mode remembers its own level, rate and maximum depth. These controls change the sound. No cognitive or medical outcome has been established for focusify.
+- **Modulation** adds an adjustable pulse to a range of frequencies in the mix. Focus starts at 16 Hz. Sleep uses a slow 0.5 Hz pulse when enabled. Compare Off, Low, Medium and High. Each listening mode remembers its own level, rate and maximum depth. These controls change the sound. No cognitive or medical outcome has been established for Focusify.
 
 ### When another app plays sound
 

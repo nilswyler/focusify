@@ -9,7 +9,7 @@ export async function interrupt(pop) {
   })
   try {
     const tab = await browser.newPage()
-    await tab.setContent("<title>focusify interruption test</title>")
+    await tab.setContent("<title>Focusify interruption test</title>")
     await tab.evaluate(async () => {
       const context = new AudioContext()
       const oscillator = context.createOscillator()

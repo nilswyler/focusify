@@ -4,7 +4,7 @@ const folder = process.argv[2] ?? "samples"
 writeFileSync(
   join(folder, "index.html"),
   `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>focusify · listening room</title>
+<html lang="en"><head><meta charset="utf-8"><title>Focusify · listening room</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{margin:0;color:#f9f6ff;background:radial-gradient(ellipse at 0 0,#302647,#12111e 70%);min-height:100vh;font:16px/1.5 system-ui}
@@ -12,7 +12,7 @@ main{max-width:780px;margin:auto;padding:56px 24px}h1{letter-spacing:-.05em;font
 b{flex:1;min-width:180px}button{cursor:pointer;border:none;padding:12px;background:#ffffff10;color:#fff;border-radius:10px;width:84px}
 button:hover{background:#ffffff23}button.on{background:#d9caff;color:#19152b}audio{display:block;width:100%;margin:15px 0 26px}
 span{color:#cbb9ff}
-</style></head><body><main><h1>focusify</h1><p>Pick a style and intensity to listen. Switching intensity keeps your place in the same composition. Off removes the added pulse.</p>
+</style></head><body><main><h1>Focusify</h1><p>Pick a style and intensity to listen. Switching intensity keeps your place in the same composition. Off removes the added pulse.</p>
 <span id="title">Choose a recording</span><audio controls preload="none"></audio><div id="rows"></div>
 <script>
 const player=document.querySelector("audio")

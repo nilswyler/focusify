@@ -17,13 +17,13 @@ final class MenuBar: NSObject {
         guard let button = item.button else { exit(1) }
         let path = Bundle.main.executableURL!.deletingLastPathComponent()
             .appendingPathComponent("markTemplate@2x.png")
-        let icon = NSImage(contentsOf: path) ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "focusify")
+        let icon = NSImage(contentsOf: path) ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "Focusify")
         icon?.size = NSSize(width: 18, height: 18)
         icon?.isTemplate = true
         button.image = icon
         button.imagePosition = .imageLeading
-        button.setAccessibilityLabel("focusify")
-        button.toolTip = "focusify"
+        button.setAccessibilityLabel("Focusify")
+        button.toolTip = "Focusify"
         button.target = self
         button.action = #selector(click)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -31,7 +31,7 @@ final class MenuBar: NSObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 if let window = button.window {
                     let shown = window.occlusionState.contains(.visible)
-                    let info = "focusify menu visible=\(shown) frame=\(window.frame)\n"
+                    let info = "Focusify menu visible=\(shown) frame=\(window.frame)\n"
                     FileHandle.standardError.write(Data(info.utf8))
                 }
             }
@@ -70,9 +70,9 @@ final class MenuBar: NSObject {
         add("Previous composition", "previous")
         add("Next composition", "next")
         menu.addItem(.separator())
-        add("Open focusify", "show")
+        add("Open Focusify", "show")
         add("Settings…", "settings")
-        add("Quit focusify", "quit")
+        add("Quit Focusify", "quit")
         item.menu = menu
         sender.performClick(nil)
         item.menu = nil

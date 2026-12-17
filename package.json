@@ -21,14 +21,14 @@
     "url": "git+https://github.com/nilswyler/focusify.git"
   },
   "keywords": [],
-  "author": "focusify contributors",
+  "author": "Focusify contributors",
   "license": "MIT",
   "type": "module",
   "bugs": {
     "url": "https://github.com/nilswyler/focusify/issues"
   },
   "homepage": "https://github.com/nilswyler/focusify#readme",
-  "productName": "focusify",
+  "productName": "Focusify",
   "private": true,
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

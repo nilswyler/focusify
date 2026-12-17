@@ -46,7 +46,7 @@ function NumberField({
     </label>
   )
 }
-const actions = { toggle: "Play or pause", next: "Next", previous: "Previous", show: "Open focusify" }
+const actions = { toggle: "Play or pause", next: "Next", previous: "Previous", show: "Open Focusify" }
 export function Settings({ s }: { s: State }) {
   const p = s.prefs,
     d = p.duck
@@ -206,7 +206,7 @@ export function Settings({ s }: { s: State }) {
       </div>
       <p>Click a field and press a shortcut. Delete clears it.</p>
       <button className="quiet" type="button" onClick={() => dispatch("quit")}>
-        Quit focusify
+        Quit Focusify
       </button>
     </>
   )

@@ -32,6 +32,9 @@ import { placement } from "./geometry"
 const root = join(__dirname, "../web")
 const isTest = !app.isPackaged && Boolean(process.env.FOCUSIFY_TEST_DIR)
 if (isTest) app.setPath("userData", String(process.env.FOCUSIFY_TEST_DIR))
+// Keep the original profile on case-sensitive volumes when the display name changes.
+else if (!app.commandLine.hasSwitch("user-data-dir"))
+  app.setPath("userData", join(app.getPath("appData"), "focusify"))
 const file = join(app.getPath("userData"), "session.json")
 const base = "focusify://app/index.html"
 protocol.registerSchemesAsPrivileged([
@@ -240,7 +243,7 @@ function start() {
     }
     if (value === "error") {
       state.playing = false
-      state.warning = "Audio unavailable. Restart focusify."
+      state.warning = "Audio unavailable. Restart Focusify."
       publish()
     }
   })
@@ -268,7 +271,7 @@ function start() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: "focusify",
+        label: "Focusify",
         submenu: [
           { role: "about" },
           { label: "Settings…", accelerator: "Cmd+,", click: () => openMain(true) },
@@ -288,7 +291,7 @@ function start() {
       {
         label: "Window",
         submenu: [
-          { label: "Open focusify", click: () => openMain() },
+          { label: "Open Focusify", click: () => openMain() },
           { label: "Mini player", accelerator: "Cmd+Shift+M", click: () => popup() },
           { role: "minimize" },
           { role: "close" },

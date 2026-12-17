@@ -75,7 +75,7 @@ const [result] = await packager({
   prune: false,
   osxSign: false,
 })
-const bundle = join(result, "focusify.app")
+const bundle = join(result, `${productName}.app`)
 // Packager unpacks the matching Electron archive even before the first dev launch.
 cpSync(
   join(result, "LICENSES.chromium.html"),
@@ -83,7 +83,7 @@ cpSync(
 )
 run("codesign", "--force", "--deep", "--sign", "-", bundle)
 run("codesign", "--verify", "--strict", "--deep", bundle)
-run("ditto", bundle, join(dmg, "focusify.app"))
+run("ditto", bundle, join(dmg, `${productName}.app`))
 symlinkSync("/Applications", join(dmg, "Applications"))
 const path = resolve(`release/focusify-${version}-arm64.dmg`)
 run(
@@ -95,7 +95,7 @@ run(
   "-fs",
   "HFS+",
   "-volname",
-  "focusify",
+  productName,
   "-srcfolder",
   dmg,
   path,
