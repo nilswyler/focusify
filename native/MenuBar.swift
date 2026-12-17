@@ -17,7 +17,7 @@ final class MenuBar: NSObject {
         guard let button = item.button else { exit(1) }
         let path = Bundle.main.executableURL!.deletingLastPathComponent()
             .appendingPathComponent("markTemplate@2x.png")
-        let icon = NSImage(contentsOf: path) ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "focusify")
+        let icon = NSImage(contentsOf: path) ?? NSImage(systemSymbolName: "headphones", accessibilityDescription: "focusify")
         icon?.size = NSSize(width: 18, height: 18)
         icon?.isTemplate = true
         button.image = icon

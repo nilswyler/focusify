@@ -19,7 +19,6 @@ import {
   MoonStar,
   Sunset,
   Wind,
-  Headphones,
   Feather,
   Coffee,
   Focus,
@@ -46,7 +45,7 @@ import "./style.css"
 import { activities, genres, levels, modes, title, type Mode, type Track } from "../shared/catalog"
 import { phase, clock, same, streak, type State } from "../shared/state"
 import { change, Choice, dispatch, Icon, Sheet } from "./controls"
-import { Brand } from "./brand"
+import { Brand, Headphones } from "./brand"
 import { Settings } from "./settings"
 const compact = location.hash === "#popup"
 const pages = ["Start", "Library", "Explore", "Settings"] as const

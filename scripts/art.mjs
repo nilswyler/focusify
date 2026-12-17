@@ -69,7 +69,7 @@ for (const [id, [blue, cyan, sky]] of skies.entries()) {
 }
 
 // Draw the Dock icon at its largest native size. A continuous bevel around
-// the tile catches the same upper-left light as the folded letterform.
+// the tile catches the same upper-left light as the headphones.
 const icon = createCanvas(1024, 1024)
 const c = icon.getContext("2d")
 function tile(inset) {
@@ -157,79 +157,102 @@ c.strokeStyle = linear(329, 134, 745, 871, [
 c.lineWidth = 4
 c.stroke()
 
-const stem = new Path2D(markPaths.stem)
-const cross = new Path2D(markPaths.cross)
+const parts = Object.values(markPaths).map((d) => new Path2D(d))
+const band = parts[0]
+const cup = parts[1]
 const mark = new Path2D()
-mark.addPath(stem)
-mark.addPath(cross)
+for (const part of parts) mark.addPath(part)
 c.translate(512, 502)
-c.scale(5.25, 5.25)
+c.scale(5, 5)
 c.translate(-64, -64)
-c.fillStyle = "#0d47d3"
-shadow(7, 26, 36, "#000867ae", () => c.fill(mark))
-shadow(1, 7, 12, "#021e988e", () => c.fill(mark))
-// The hooked ends turn away from the light. Give the ribbon a curved lip
-// and a soft contact shadow where the stroke crosses the stem.
-for (let i = 8; i > 0; i--) {
+c.fillStyle = "#0a37bf"
+shadow(5, 30, 35, "#02085a9e", () => c.fill(mark))
+shadow(2, 12, 12, "#101e80a8", () => c.fill(mark))
+const vertical = (top, bottom, colors) =>
+  linear(
+    0,
+    top,
+    0,
+    bottom,
+    colors.map((color, i) => [i / (colors.length - 1), color]),
+  )
+const enamel = (path, paint, glint = "#ffffffbe") => {
+  c.fillStyle = paint
+  c.fill(path)
+  c.strokeStyle = glint
+  c.lineWidth = 0.42
+  c.stroke(path)
+}
+// Curved headband, interior padding, polished rails and over-ear cushions.
+enamel(band, vertical(4, 78, ["#ffffff", "#e2faff", "#f9ffff", "#8caef3", "#3656b7"]))
+const lining = new Path2D(
+  "M 11 75 C 10 31 31 11 64 11 C 97 11 118 31 117 75 L108 77 Q115 18 64 19 Q13 18 20 77 Z",
+)
+c.save()
+c.clip(band)
+enamel(lining, vertical(11, 75, ["#cde6ff", "#95bcff", "#658ee9", "#2140ad"]), "#f5ffff82")
+c.restore()
+const rail = new Path2D("M 5 54 C 6 29 28 5 64 5 C 28 8 12 29 9 54 Z")
+const metal = new Path2D("M 5 57 L 17 53 L 19 72 L 7 79 Z")
+const seam = new Path2D("M 19 65 C 14 78 23 112 37 123 L 44 124 L 58 113 L 42 53 Z")
+const pad = new Path2D("M 25 62 C 18 66 21 79 25 94 C 29 109 33 122 43 121 L 63 118 L 44 51 Z")
+const gloss = new Path2D(
+  "M 27 66 C 23 69 26 82 30 96 C 32 103 35 112 38 115 C 33 101 29 83 29 76 Q 29 65 38 64 Q 32 61 27 66 Z",
+)
+for (const mirror of [false, true]) {
   c.save()
-  c.translate(0, i / 2)
-  c.fillStyle = linear(6, 60, 122, 80, [
-    [0, "#4e81f4"],
-    [0.28, "#b6eaff"],
-    [0.62, "#6085ea"],
-    [1, "#81d7ff"],
-  ])
-  c.fill(mark)
+  if (mirror) {
+    c.translate(128, 0)
+    c.scale(-1, 1)
+  }
+  c.fillStyle = "#ffffffab"
+  c.fill(rail)
+  enamel(
+    metal,
+    linear(4, 64, 17, 62, [
+      [0, "#5684cf"],
+      [0.29, "#fcffff"],
+      [0.5, "#e6f5ff"],
+      [1, "#6395fd"],
+    ]),
+  )
+  shadow(0, 11, 11, "#0e1a6677", () => c.fill(cup))
+  enamel(
+    cup,
+    linear(2, 99, 25, 92, [
+      [0, "#6693ff"],
+      [0.12, "#98ceff"],
+      [0.32, "#f3fbff"],
+      [0.65, "#c3e5ff"],
+      [1, "#688cdd"],
+    ]),
+  )
+  c.clip(cup)
+  c.fillStyle = vertical(64, 122, ["#ffffffed", "#ffffff30", "#2642cc00", "#042ec64d", "#0411a5b3"])
+  c.fill(cup)
+  c.fillStyle = "#214baf"
+  c.fill(seam)
+  enamel(
+    pad,
+    linear(20, 96, 52, 88, [
+      [0, "#a3c8ff"],
+      [0.27, "#f2faff"],
+      [0.57, "#ffffff"],
+      [0.85, "#e2f4ff"],
+      [1, "#74aaff"],
+    ]),
+  )
+  c.fillStyle = vertical(60, 122, ["#fffffffa", "#ffffff24", "#e8fbff11", "#a0bbff22", "#417dedbc"])
+  c.fill(pad)
+  c.fillStyle = "#ffffffc7"
+  c.fill(gloss)
   c.restore()
 }
-c.fillStyle = linear(70, 6, 54, 122, [
-  [0, "white"],
-  [0.23, "#e4fcff"],
-  [0.49, "#88b4f9"],
-  [0.55, "#5085e7"],
-  [0.77, "#f1faff"],
-  [1, "#c6edff"],
-])
-c.fill(stem)
-c.save()
-c.clip(stem)
-const top = new Path2D("M54 42 Q72 -4 101 39 L133 34 L121 -2 L54 -3Z")
-c.fillStyle = linear(95, 8, 85, 37, [
-  [0, "#ffffff"],
-  [0.43, "#f5fbff"],
-  [1, "#7fbbfa"],
-])
-c.fill(top)
-const base = new Path2D("M 68 80 C 58 114 34 116 13 97 L 0 91 L 0 128 L 64 128 Z")
-c.fillStyle = linear(35, 97, 28, 122, [
-  [0, "#94cfff"],
-  [0.65, "#e5ffff"],
-  [1, "#ffffff"],
-])
-c.fill(base)
-c.fillStyle = "#153397"
-shadow(2, 13, 24, "#133689ac", () => c.fill(cross))
-c.restore()
-c.strokeStyle = "#ffffffad"
-c.lineWidth = 0.65
-c.stroke(stem)
-c.fillStyle = linear(30, 43, 95, 80, [
-  [0, "#bcfaff"],
-  [0.28, "#ffffff"],
-  [0.68, "#e3f9ff"],
-  [1, "#a9dbff"],
-])
-c.fill(cross)
-c.strokeStyle = "#ffffff"
-c.stroke(cross)
 mkdirSync("art", { recursive: true })
 writeFileSync("art/Icon.png", icon.toBuffer("image/png"))
-
-// Match the exact outline in the AppKit template and renderer wordmark.
 const template = createCanvas(36, 36),
   pen = template.getContext("2d")
 pen.scale(36 / 128, 36 / 128)
 pen.fillStyle = "black"
-pen.fill(stem)
-pen.fill(cross)
+for (const part of parts) pen.fill(part)
 writeFileSync("public/markTemplate@2x.png", template.toBuffer("image/png"))
