@@ -1,3 +1,4 @@
+import { focusPreset, modulation } from "./modulation"
 import { z } from "zod"
 import { activities, genres, modes, type Track } from "./catalog"
 const mode = z.enum(modes)
@@ -120,7 +121,7 @@ export const initial = (): Saved => ({
       show: "",
     },
     sound: {
-      Focus: { hz: 16, amount: 2, depth: 0.36 },
+      Focus: { ...focusPreset },
       Relax: { hz: 3, amount: 1, depth: 0.18 },
       Sleep: { hz: 0.5, amount: 0, depth: 0.24 },
       Meditate: { hz: 1.5, amount: 1, depth: 0.15 },
@@ -254,9 +255,7 @@ export function clock(s: State) {
         : s.elapsed
   return [Math.floor(seconds / 60), String(seconds % 60).padStart(2, "0")].join(":")
 }
-export function modulation({ hz, depth, amount }: z.infer<typeof pulse>) {
-  return { hz, depth: depth * (amount / 3) }
-}
+export { modulation }
 export function sound(s: State) {
   return modulation(s.prefs.sound[s.track.mode])
 }

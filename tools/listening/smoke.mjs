@@ -1,3 +1,4 @@
+import { checkPulse } from "./check-pulse.mjs"
 // Exercise the actual local player and all of its audio in a disposable, offline profile.
 import { chromium, expect } from "@playwright/test"
 import assert from "node:assert/strict"
@@ -63,6 +64,7 @@ async function playing(i, at = 0, stereo = false) {
   await expect(button("Pause")).toBeVisible()
 }
 try {
+  await checkPulse(page)
   await page.goto(pathToFileURL(join(work, "index.html")).href)
   if (library) await checkLibrary(library)
   else await checkStudy()

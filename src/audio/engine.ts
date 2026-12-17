@@ -1,3 +1,4 @@
+import { focusBand } from "../shared/modulation"
 import { genres, type Track } from "../shared/catalog"
 import type { Bank } from "./bank"
 import { bar, type Event, tempo } from "./score"
@@ -143,7 +144,7 @@ export class Engine {
     this.panStep = 1 / (rate * 0.045)
     this.space = new Space(rate, beat, [0.38, 0.51, 0.39, 0.24, 0.28, 0.18, 0.31, 0.43][g])
     const [low, high] =
-      track.mode === "Focus" ? [200, 1000] : track.mode === "Sleep" ? [70, 500] : [120, 850]
+      track.mode === "Focus" ? focusBand : track.mode === "Sleep" ? [70, 500] : [120, 850]
     this.bandL = new PresenceBand(rate, low, high)
     this.bandR = new PresenceBand(rate, low, high)
     this.trem = new Tremolo(rate, pulse.hz, pulse.depth)
