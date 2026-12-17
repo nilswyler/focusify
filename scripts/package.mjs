@@ -65,7 +65,12 @@ const [result] = await packager({
   appBundleId: "org.focusify.desktop",
   appCategoryType: "public.app-category.music",
   extendInfo: { LSMinimumSystemVersion: "14.2.0" },
-  extraResource: [resolve("dist/bin/activity"), notices],
+  extraResource: [
+    resolve("dist/bin/activity"),
+    resolve("dist/bin/focusify-menu"),
+    resolve("dist/bin/markTemplate@2x.png"),
+    notices,
+  ],
   asar: true,
   prune: false,
   osxSign: false,

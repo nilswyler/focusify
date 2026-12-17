@@ -4,13 +4,11 @@ import {
   globalShortcut,
   ipcMain,
   Menu,
-  nativeImage,
   net,
   powerMonitor,
   protocol,
   screen,
   session,
-  Tray,
   type IpcMainEvent,
 } from "electron"
 import { readFileSync, writeFileSync, renameSync } from "node:fs"
@@ -28,6 +26,7 @@ import {
   type State,
 } from "../shared/state"
 import { observe } from "./duck"
+import { startMenu } from "./menu"
 import { placement } from "./geometry"
 
 const root = join(__dirname, "../web")
@@ -42,7 +41,8 @@ protocol.registerSchemesAsPrivileged([
   },
 ])
 let state: State
-let tray: Tray, main: BrowserWindow, pop: BrowserWindow, audio: BrowserWindow
+let menu: ReturnType<typeof startMenu> | undefined
+let main: BrowserWindow, pop: BrowserWindow, audio: BrowserWindow
 let quitting = false,
   monitor: (() => void) | undefined,
   saving: NodeJS.Timeout | undefined
@@ -65,7 +65,7 @@ function publish(persist = false, clockOnly = false) {
     if (w && !w.isDestroyed() && !w.webContents.isDestroyed() && (!clockOnly || w.isVisible()))
       w.webContents.send("state", state)
   const text = state.prefs.timer ? (state.prefs.minutes ? "" : "∞ ") + clock(state) : ""
-  if (tray && tray.getTitle() !== text) tray.setTitle(text, { fontType: "monospacedDigit" })
+  menu?.update(text, state.playing)
 }
 function openMain(settings = false) {
   if (main.isMinimized()) main.restore()
@@ -73,24 +73,14 @@ function openMain(settings = false) {
   main.focus()
   if (settings) main.webContents.send("wake")
 }
-function popup(click?: Electron.Point) {
+function popup() {
   if (pop.isVisible()) {
     pop.hide()
     return
   }
-  const rect = tray.getBounds()
-  const cursor = click ?? screen.getCursorScreenPoint()
+  const cursor = screen.getCursorScreenPoint()
   const area = screen.getDisplayNearestPoint(cursor).workArea
-  const valid =
-    rect.width > 0 &&
-    rect.height > 0 &&
-    rect.x >= area.x &&
-    rect.x + rect.width <= area.x + area.width &&
-    rect.x !== area.x
-  const anchor =
-    valid && (!click || Math.abs(rect.x + rect.width / 2 - cursor.x) <= rect.width)
-      ? rect
-      : { ...cursor, width: 1, height: 1 }
+  const anchor = { ...cursor, width: 1, height: 1 }
   pop.setBounds(placement(anchor, area))
   pop.show()
   pop.focus()
@@ -255,28 +245,24 @@ function start() {
       publish()
     }
   })
-  const icon = nativeImage
-    .createFromPath(join(root, "markTemplate@2x.png"))
-    .resize({ width: 18, height: 18 })
-  icon.setTemplateImage(true)
-  tray = new Tray(icon)
-  tray.setToolTip("focusify")
-  tray.on("click", () => popup(screen.getCursorScreenPoint()))
-  tray.on("right-click", () =>
-    tray.popUpContextMenu(
-      Menu.buildFromTemplate([
-        { label: state.playing ? "Pause" : "Play", click: () => act("toggle") },
-        { label: "Next composition", click: () => act("next") },
-        { type: "separator" },
-        { label: "Open focusify", click: () => openMain() },
-        { label: "Settings…", click: () => openMain(true) },
-        { role: "quit" },
-      ]),
-    ),
-  )
   main = windowFor("main")
   pop = windowFor("popup")
   audio = windowFor("audio")
+  const menuFile = app.isPackaged
+    ? join(process.resourcesPath, "focusify-menu")
+    : join(__dirname, "../bin/focusify-menu")
+  function connectMenu() {
+    if (quitting) return
+    menu = startMenu(menuFile, act, () => {
+      if (quitting) return
+      menu = undefined
+      state.warning = "Menu bar unavailable. Open the mini player with ⇧⌘M."
+      publish()
+      setTimeout(connectMenu, 10000)
+    })
+    publish()
+  }
+  connectMenu()
   if (!state.prefs.dock) app.dock?.hide()
   if (!process.argv.includes("--background") && !app.getLoginItemSettings().wasOpenedAtLogin)
     main.once("ready-to-show", () => openMain())
@@ -304,6 +290,7 @@ function start() {
         label: "Window",
         submenu: [
           { label: "Open focusify", click: () => openMain() },
+          { label: "Mini player", accelerator: "Cmd+Shift+M", click: () => popup() },
           { role: "minimize" },
           { role: "close" },
         ],
@@ -325,6 +312,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on("before-quit", () => {
   quitting = true
+  menu?.stop()
   monitor?.()
   save()
   globalShortcut.unregisterAll()

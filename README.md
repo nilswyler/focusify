@@ -11,7 +11,7 @@ focusify is an independent project inspired by [Brain.fm](https://www.brain.fm/)
 Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://github.com/nilswyler/focusify/releases) for builds. Open the disk image, drag **focusify** to Applications and launch it. Early builds are ad-hoc signed and lack Apple notarization. macOS can block a downloaded copy. You can also [build locally](docs/Development.md).
 
 - **Start** offers Focus, Relax, Sleep and Meditate. Choose an activity to start its suggested instrument mix. The note button in the player changes style. Explore lets you filter all eight.
-- **Menu bar** opens the compact player. Use the downward chevron to browse, the miniature player to return, and the diagonal arrows to open the full window. Right-click the status icon for transport and Quit. Closing the windows keeps the session running.
+- **Menu bar** opens the compact player. Use the downward chevron to browse, the miniature player to return, and the diagonal arrows to open the full window. Use **Window → Mini player** if space is tight in the menu bar. Right-click the status icon for transport and Quit. Closing the windows keeps the session running.
 - **Track changes** are instant by default. Choose **Settings → Playback → Crossfade** to blend compositions for 0.5–8 seconds.
 - **Timer** shows elapsed time with ∞ or time left in a timed session. Choose a preset, enter 1–720 minutes or try four 25-minute intervals separated by three 5-minute breaks. A soft chime marks the transitions and the music continues during breaks. Selecting a new duration or starting an activity resets the timer. Skipping compositions keeps it running.
 - **Library** remembers the last 100 distinct compositions and up to 100 favorites. A heart saves the musical seed, activity and style. Reopening the app restores the session paused, near the last bar.
@@ -31,6 +31,7 @@ The helper checks macOS output activity, including other output devices. It neve
 | Previous or next globally | ⌘ ⌥ ← or → |
 | Play or pause in the window | ⌘ P |
 | Previous or next in the window | ⌘ ← or → |
+| Mini player in the window | ⇧ ⌘ M |
 | Settings | ⌘ , |
 | Quit | ⌘ Q |
 
