@@ -2,6 +2,8 @@
 
 An open-source music player for Apple Silicon Macs. Choose an activity and a style, then let a new instrumental score unfold for a timer, a set of work intervals or as long as you like. The music is generated locally. There are no accounts, subscriptions, ads or analytics.
 
+focusify is an independent project inspired by [Brain.fm](https://www.brain.fm/).
+
 ![The activity browser and player in focusify](docs/desktop.png)
 
 ## Get started
