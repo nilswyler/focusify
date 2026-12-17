@@ -8,7 +8,11 @@ const profile = mkdtempSync(join(tmpdir(), "focusify-"))
 console.log(profile)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const launch = async () =>
-  electron.launch({ args: ["."], env: { ...process.env, FOCUSIFY_TEST_DIR: profile } })
+  electron.launch({
+    executablePath: process.env.FOCUSIFY_BIN,
+    args: process.env.FOCUSIFY_BIN ? [`--user-data-dir=${profile}`] : ["."],
+    env: { ...process.env, FOCUSIFY_TEST_DIR: profile },
+  })
 const app = await launch()
 const log = []
 app.on("console", (m) => {
@@ -35,6 +39,13 @@ try {
       await w.screenshot({ scale: "css", path: join(process.env.SHOTS, `${name}.png`) })
   }
   await shot(page, "full")
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().endsWith("#main"))
+      .setSize(800, 600),
+  )
+  await wait(250)
+  await shot(page, "small")
   await page.getByLabel("Volume", { exact: true }).fill("1")
   await page.getByLabel("Play", { exact: true }).click()
   await wait(2400)
@@ -45,8 +56,15 @@ try {
   pop.setDefaultTimeout(3500)
   await wait(400)
   await shot(pop, "popup")
+  console.log(
+    "windows",
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((w) => [w.getBounds(), w.isVisible()]),
+    ),
+  )
   await pop.getByLabel("Next", { exact: true }).click()
   await pop.getByLabel("Browse", { exact: true }).click()
+  await wait(320)
   await shot(pop, "browse")
   await pop.getByText("Explore", { exact: true }).click()
   await pop.getByText("Piano", { exact: true }).click()
@@ -59,13 +77,21 @@ try {
     for (const w of BrowserWindow.getAllWindows()) w.close()
   })
   await wait(2400)
-  const seconds = await page.locator(".timer").innerText()
-  console.log("background", seconds)
-  assert.match(seconds, /24:5/)
+
   const visible = await app.evaluate(
     ({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length,
   )
   assert.equal(visible, 0)
+  assert.equal(await pop.locator(".status").textContent(), "")
+  await app.evaluate(({ app }) => app.getAppMetrics())
+  await wait(4000)
+  console.log(
+    "hidden CPU and working set KiB",
+    await app.evaluate(({ app }) =>
+      app.getAppMetrics().map((m) => [m.type, m.cpu.percentCPUUsage, m.memory.workingSetSize]),
+    ),
+  )
+  if (process.env.CHROME_TEST) await (await import("./interrupt.mjs")).interrupt(pop)
   if (process.env.DUCK_FILE) {
     const sound = spawn("afplay", ["-v", "0.002", "-t", "3", process.env.DUCK_FILE])
     await wait(1950)
@@ -76,6 +102,10 @@ try {
     assert.equal(await pop.locator(".status").textContent(), "")
   }
   await page.evaluate(() => window.focusify.command("show"))
+  await wait(250)
+  const seconds = await page.locator(".timer").innerText()
+  console.log("background", seconds)
+  assert.match(seconds, /24:[345]/)
   await page.getByText("Settings", { exact: true }).click()
   await shot(page, "settings")
   await page.getByLabel("Pause", { exact: true }).click()
