@@ -10,7 +10,7 @@ npm run check
 npm start
 ```
 
-Use `npm run smoke` on a logged-in macOS desktop. It opens a temporary profile, briefly plays at 1%, tests the compact and full interfaces, hides the windows, checks the clock, then restarts. It expects no competing audio. Set `SHOTS` to an existing directory to save screenshots. Set `CHROME_TEST=1` for a separate Chrome profile playing a low-level local tone, or `DUCK_FILE` to an absolute WAV path for an afplay interruption. Tests never change the system volume.
+Use `npm run smoke` on a logged-in macOS desktop. It opens a temporary profile, briefly plays at 1%, tests the compact and full interfaces, hides the windows, checks the clock, then restarts. It expects no competing audio. Set `FOCUSIFY_TEST_NO_DUCK=1` for a UI-only run with ducking disabled in the temporary profile if other audio is playing. Set `SHOTS` to an existing directory to save screenshots. Set `CHROME_TEST=1` for a separate Chrome profile playing a low-level local tone, or `DUCK_FILE` to an absolute WAV path for an afplay interruption. Tests never change the system volume.
 
 ```sh
 npm run package

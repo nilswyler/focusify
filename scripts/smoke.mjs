@@ -38,7 +38,18 @@ try {
     if (process.env.SHOTS)
       await w.screenshot({ scale: "css", path: join(process.env.SHOTS, `${name}.png`) })
   }
+  await page.mouse.move(4, 80)
   await shot(page, "full")
+  await page.locator("nav").getByText("Settings").click()
+  const crossfade = page.getByLabel("Crossfade")
+  assert.equal(await crossfade.inputValue(), "0")
+  await crossfade.selectOption("2.8")
+  await shot(page, "preferences")
+  if (process.env.FOCUSIFY_TEST_NO_DUCK === "1") {
+    await page.getByLabel("Automatic ducking").click()
+  }
+  await page.locator("nav").getByText("Start").click()
+  await page.mouse.move(4, 80)
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().endsWith("#main"))
@@ -51,10 +62,11 @@ try {
   await wait(2400)
   console.log(await page.locator(".timer").innerText(), await page.locator("aside").allTextContents())
   assert.match(await page.locator(".timer").innerText(), /0:0[1-4]/)
-  await page.evaluate(() => window.focusify.command("popup"))
+  await page.getByLabel("Mini player").click()
   const pop = app.windows().find((w) => w.url().endsWith("#popup"))
   pop.setDefaultTimeout(3500)
   await wait(400)
+  await pop.mouse.move(5, 64)
   await shot(pop, "popup")
   console.log(
     "windows",
@@ -66,13 +78,20 @@ try {
   await pop.getByLabel("Browse", { exact: true }).click()
   await wait(320)
   await shot(pop, "browse")
+  await pop.locator("nav").getByText("Settings").click()
+  assert.equal(await pop.getByLabel("Crossfade").inputValue(), "2.8")
+  await pop.getByLabel("Crossfade").selectOption("1")
+  await shot(pop, "compact-settings")
   await pop.getByText("Explore", { exact: true }).click()
+  await shot(pop, "explore")
   await pop.getByLabel("Filter genres").fill("Pia")
   assert.equal(await pop.locator(".genres button").count(), 1)
   await pop.getByText("Piano", { exact: true }).click()
   await pop.getByLabel("Add favorite").click()
   await pop.getByText("High", { exact: true }).click()
   await pop.getByTitle("Session duration").click()
+  await wait(240)
+  await shot(pop, "duration")
   await pop.getByText("25 min", { exact: true }).click()
   await wait(350)
   await app.evaluate(({ BrowserWindow }) => {
@@ -109,7 +128,10 @@ try {
   console.log("background", seconds)
   assert.match(seconds, /24:[345]/)
   await page.getByText("Settings", { exact: true }).click()
+  assert.equal(await crossfade.inputValue(), "1")
   await shot(page, "settings")
+  await page.locator("nav").getByText("Library").click()
+  await shot(page, "library")
   await page.getByLabel("Pause", { exact: true }).click()
   console.log(
     "metrics",
@@ -124,6 +146,7 @@ try {
 const saved = JSON.parse(readFileSync(join(profile, "session.json")))
 assert.equal(saved.track.genre, "Piano")
 assert.equal(saved.favorites.length, 1)
+assert.equal(saved.prefs.crossfadeSeconds, 1)
 const again = await launch()
 try {
   await wait(1300)
