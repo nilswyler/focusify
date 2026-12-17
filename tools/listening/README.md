@@ -132,6 +132,12 @@ The optional comparison player switches mixes at the current position. Press **A
 
 For a comparison, use a separate recording directory. Each catalog entry sets `variant` to `"width"`, references the wider MP3 as its main file and includes a `stereo` object with `file` set to `stereo/<id>.mp3`, plus `sha256`, `seconds`, and `measurements` containing `lufs` and `truePeak`. The player builder checks both hashes, a duration difference below 50 ms, and loudness within 0.25 LU. Use the same arrangement, start point and mastering chain in both versions. Check the decoded output of each encoder and include source credits. The normal build, smoke test and pack commands with `--recordings` handle comparisons.
 
+## Audition full arrangements
+
+Use a separate folder for a small set of 15–30 minute stereo mixes. In each recording entry set `variant` to `"arrangement"`, include `sourceTitle` and `bpm`, and omit the alternate `stereo` object. List sampled instruments under `instruments` with `who`, an HTTPS `link` and `license` set to `"CC0-1.0"`. Verify each source and retain its license before building. The builder embeds the MP3s in the offline HTML and writes the source credits alongside it.
+
+Run the build and smoke commands above with `--recordings`. **Play excerpts** plays 30 seconds per selection starting at `excerptSeconds` or 42% of the way through each piece. Choose a title to hear the whole arrangement. The player starts paused with modulation off. Press **M** to cycle the four settings. Ratings use a separate `focusify-arrangement-ratings.json` export.
+
 ## Compare a centered synth with stereo voices
 
 Use `variant` set to `"voices"` for a comparison with fixed instrument positions. Keep the backing and all time envelopes identical. A uses the mean of the added voice pair in both channels. B uses the two separately rendered channels. Put A under `stereo/` and B under `media/`. The player opens paused on B with modulation off. Press **A** or **B** to switch and **M** to cycle the four modulation settings.

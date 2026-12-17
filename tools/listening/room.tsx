@@ -30,6 +30,7 @@ import { connectPulse, focusPulse } from "./pulse"
 import { localAudio } from "./local-audio"
 type Recording = {
   id: string
+  excerptSeconds?: number
   title: string
   description: string
   style: string
@@ -40,7 +41,7 @@ type Recording = {
   kind?: "Music" | "Nature"
   file: string
   stereo?: { file: string }
-  variant?: "width" | "motion" | "voices"
+  variant?: "width" | "motion" | "voices" | "arrangement"
   seconds: number
   wave: number[]
   credits: { link: string; who: string }[]
@@ -52,10 +53,13 @@ const comparison = Boolean(tracks[0]?.stereo)
 const variant = tracks[0]?.variant
 const widthTest = variant === "width"
 const voices = variant === "voices"
-const livePulse = voices || variant === "motion"
+const arrangements = variant === "arrangement"
+const tourName = arrangements ? "Play excerpts" : "Style tour"
+const livePulse = arrangements || voices || variant === "motion"
 const initialSource = localAudio(tracks[0].file)
 const reference = voices ? "Centered" : "Stereo"
 const labels = {
+  arrangement: ["", "Deep work sessions"],
   voices: ["Stereo synth", "Stereo voices"],
   motion: ["Motion", "Stereo motion"],
   width: ["Wider", "Stereo sessions"],
@@ -63,11 +67,12 @@ const labels = {
 }
 const [alternate, sessionTitle] = labels[variant ?? "headphones"]
 const noun = recordings ? "track" : "preview"
-const storageKey = comparison
-  ? `focusify.${variant ?? "headphones"}.1`
-  : recordings
-    ? "focusify.recordings.1"
-    : "focusify.listening.1"
+const storageKey =
+  comparison || arrangements
+    ? `focusify.${variant ?? "headphones"}.1`
+    : recordings
+      ? "focusify.recordings.1"
+      : "focusify.listening.1"
 const styles = [...new Set(tracks.map((t) => t.style))]
 const moods = [...new Set(tracks.flatMap((t) => t.moods ?? []))].sort()
 function matchesActivity(t: Recording, mode: string) {
@@ -77,11 +82,12 @@ type Reaction = { stars: number; note: string }
 type Ratings = Record<string, Reaction>
 const empty: Reaction = { stars: 0, note: "" }
 const filters =
-  recordings && !comparison
+  recordings && !comparison && !arrangements
     ? ["All", "Unrated", "Rated", "Top rated", "30+ min"]
     : ["All", "Unrated", "Rated", "Top rated"]
 // Sample a developed section, leaving shorter field recordings intact.
-const clipStart = (t: Recording) => Math.max(0, Math.min(t.seconds * 0.42, t.seconds - 30))
+const clipStart = (t: Recording) =>
+  Math.max(0, Math.min(t.excerptSeconds ?? t.seconds * 0.42, t.seconds - 30))
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`
 function clean(raw: unknown) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid ratings")
@@ -133,7 +139,7 @@ function Room() {
   const [ratings, setRatings] = useState<Ratings>(initial.data)
   const [persist, setPersist] = useState(initial.writable)
   const [alternateMix, setAlternateMix] = useState(true)
-  const [amount, setAmount] = useState(voices ? 0 : 3)
+  const [amount, setAmount] = useState(voices || arrangements ? 0 : 3)
   const pulse = focusPulse(amount)
   const graph = useRef<{ ctx: AudioContext; level: (n: number) => void } | null>(null)
   function changeLevel(level: number) {
@@ -293,6 +299,7 @@ function Room() {
     }
     const seen = new Set<string>()
     const route = filtered.filter((i) => {
+      if (arrangements) return true
       const style = tracks[i].style
       if (seen.has(style)) return false
       seen.add(style)
@@ -384,7 +391,7 @@ function Room() {
     download.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     )
-    const group = comparison ? (variant ?? "headphone") : recordings ? "recording" : ""
+    const group = comparison || arrangements ? (variant ?? "headphone") : recordings ? "recording" : ""
     download.download = group ? `focusify-${group}-ratings.json` : "focusify-ratings.json"
     download.click()
     setTimeout(() => URL.revokeObjectURL(download.href), 5000)
@@ -450,7 +457,9 @@ function Room() {
       <header>
         <div className="logo">
           <Brand />
-          <span>{comparison ? sessionTitle : recordings ? "Recordings" : "Listening room"}</span>
+          <span>
+            {comparison || arrangements ? sessionTitle : recordings ? "Recordings" : "Listening room"}
+          </span>
         </div>
         <div className="tools">
           <div className="progress">
@@ -484,7 +493,7 @@ function Room() {
             <div className="stagebar">
               <span>
                 {touring
-                  ? `Style tour · ${tour.indexOf(selected) + 1} / ${tour.length} · ${Math.max(0, Math.ceil(Math.min(30 + clipStart(track), track.seconds) - position))}s`
+                  ? `${arrangements ? "Excerpts" : "Style tour"} · ${tour.indexOf(selected) + 1} / ${tour.length} · ${Math.max(0, Math.ceil(Math.min(30 + clipStart(track), track.seconds) - position))}s`
                   : `${String(selected + 1).padStart(2, "0")} / ${tracks.length}`}
               </span>
               {comparison && !touring && (
@@ -511,7 +520,8 @@ function Room() {
             <div className="title">
               <div>
                 <div className="genre">
-                  {track.style} · {track.artist ?? `${track.bpm} BPM`}
+                  {track.style} ·{" "}
+                  {arrangements ? `${track.bpm} BPM` : (track.artist ?? `${track.bpm} BPM`)}
                 </div>
                 <h1 className={track.title.length > 19 ? "longtitle" : ""} title={track.title}>
                   {track.title}
@@ -711,15 +721,17 @@ function Room() {
                 aria-label="Listening notes"
                 onChange={(e) => rate({ note: e.target.value })}
                 placeholder={
-                  voices
-                    ? "Does the synth sound wider while staying centered?"
-                    : livePulse
-                      ? "How do the movement and pulse feel?"
-                      : widthTest
-                        ? "Which mix has the right amount of separation?"
-                        : comparison
-                          ? "How do the depth, volume and pace feel?"
-                          : "What would you keep or change?"
+                  arrangements
+                    ? "How do the chords, pace and stereo sound feel?"
+                    : voices
+                      ? "Does the synth sound wider while staying centered?"
+                      : livePulse
+                        ? "How do the movement and pulse feel?"
+                        : widthTest
+                          ? "Which mix has the right amount of separation?"
+                          : comparison
+                            ? "How do the depth, volume and pace feel?"
+                            : "What would you keep or change?"
                 }
               />
               <div className="under">
@@ -755,7 +767,15 @@ function Room() {
               >
                 <ArrowLeft />
               </button>
-              <h2>{comparison ? "Deep work" : recordings ? "Library" : "Previews"}</h2>
+              <h2>
+                {arrangements
+                  ? "Sessions"
+                  : comparison
+                    ? "Deep work"
+                    : recordings
+                      ? "Library"
+                      : "Previews"}
+              </h2>
               <span>
                 {recordings
                   ? `${choices.length} ${choices.length === 1 ? "track" : "tracks"}`
@@ -770,12 +790,14 @@ function Room() {
                 title={
                   touring
                     ? "Keep playing this track"
-                    : "Play 30 seconds from one track in each visible style"
+                    : arrangements
+                      ? "Play 30 seconds from each visible track"
+                      : "Play 30 seconds from one track in each visible style"
                 }
                 disabled={!choices.length}
               >
                 {!touring && <Play size={12} fill="currentColor" />}
-                {touring ? "End tour" : "Style tour"}
+                {touring ? "End tour" : tourName}
               </button>
             )}
             <div className="search">
@@ -793,6 +815,12 @@ function Room() {
               />
             </div>
           </div>
+          {arrangements && (
+            <p className="listen-tip">
+              Hear <b>30 seconds</b> from each session with <b>Play excerpts</b>, or select a track for
+              the full arrangement. Press <b>M</b> to change modulation.
+            </p>
+          )}
           {comparison && (
             <p className="listen-tip">
               {voices ? (
@@ -813,7 +841,7 @@ function Room() {
               )}
             </p>
           )}
-          {recordings && !comparison && (
+          {recordings && !comparison && !arrangements && (
             <div className="facets">
               <select
                 aria-label="Activity"
@@ -913,7 +941,8 @@ function Room() {
                     <div className="text">
                       <strong>{t.title}</strong>
                       <small>
-                        {t.artist ?? `${t.bpm} BPM`} · {clock(t.seconds)}
+                        {arrangements ? `${t.bpm} BPM · ${t.moods?.[0]}` : (t.artist ?? `${t.bpm} BPM`)}{" "}
+                        · {clock(t.seconds)}
                       </small>
                     </div>
                     {current && (
@@ -989,23 +1018,26 @@ function Room() {
           {modal === "sources" ? (
             <>
               <div className="genre">
-                {track.style} · {track.artist ?? `${track.bpm} BPM`}
+                {track.style} ·{" "}
+                {arrangements ? `${track.bpm} BPM` : (track.artist ?? `${track.bpm} BPM`)}
               </div>
               <h2>{track.title}</h2>
               <p>{track.description}</p>
               <h3>Music credits</h3>
               <p>
-                {voices
-                  ? "Focusify arrangement of a CC0 recording · 128 kbps MP3. The added synth has separate left and right voices with a shared pitch and envelope."
-                  : livePulse
-                    ? "Focusify edit of a CC0 recording · 128 kbps MP3. Motion uses independent synth parts and pans groups of sounds from the stereo mix."
-                    : widthTest
-                      ? "Focusify stereo edit of a CC0 recording · 128 kbps MP3."
-                      : comparison
-                        ? "Focusify edit of a CC0 recording · 128 kbps MP3. KEMAR measurements by Bill Gardner and Keith Martin, MIT Media Lab (1994)."
-                        : recordings
-                          ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
-                          : "Original arrangement for Focusify."}
+                {arrangements
+                  ? "Original Focusify arrangement with a stereo source recording, sampled instruments and separately scored synth parts. Stereo MP3 · 128 kbps."
+                  : voices
+                    ? "Focusify arrangement of a CC0 recording · 128 kbps MP3. The added synth has separate left and right voices with a shared pitch and envelope."
+                    : livePulse
+                      ? "Focusify edit of a CC0 recording · 128 kbps MP3. Motion uses independent synth parts and pans groups of sounds from the stereo mix."
+                      : widthTest
+                        ? "Focusify stereo edit of a CC0 recording · 128 kbps MP3."
+                        : comparison
+                          ? "Focusify edit of a CC0 recording · 128 kbps MP3. KEMAR measurements by Bill Gardner and Keith Martin, MIT Media Lab (1994)."
+                          : recordings
+                            ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
+                            : "Original arrangement for Focusify."}
                 {!recordings &&
                   (track.credits.length
                     ? " Includes material shared under CC0."

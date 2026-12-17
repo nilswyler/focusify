@@ -76,8 +76,8 @@ function recordingPlaylist() {
   return rows.map((t) => {
     assert.match(t.id, /^[a-z0-9-]+$/)
     assert.equal(Boolean(t.stereo), Boolean(rows[0].stereo))
+    assert.equal(t.variant, rows[0].variant)
     if (t.stereo) {
-      assert.equal(t.variant, rows[0].variant)
       assert.ok([undefined, "width", "motion", "voices"].includes(t.variant))
       assert.equal(t.stereo.file, `stereo/${t.id}.mp3`)
       assert.equal(
@@ -92,6 +92,7 @@ function recordingPlaylist() {
           Math.abs(t.stereo.measurements.lufs - t.measurements.lufs) <= 0.25,
       )
     }
+    if (!t.stereo) assert.ok(t.variant === undefined || t.variant === "arrangement")
     assert.equal(t.file, `media/${t.id}.mp3`)
     assert.equal(t.kbps, 128)
     assert.equal(t.license, "CC0-1.0")
@@ -103,6 +104,24 @@ function recordingPlaylist() {
     )
     assert.ok(t.measurements.truePeak < -0.7 && t.seconds > 0 && t.wave.length === 180)
     const credits = [{ who: t.artist, link: t.source }]
+    if (t.variant === "arrangement") {
+      assert.ok(
+        t.seconds >= 900 && t.seconds <= 1800 && t.sourceTitle && Number.isFinite(t.bpm) && t.bpm > 0,
+      )
+      if (t.excerptSeconds !== undefined) {
+        assert.ok(
+          Number.isFinite(t.excerptSeconds) &&
+            t.excerptSeconds >= 0 &&
+            t.excerptSeconds <= t.seconds - 30,
+        )
+      }
+      credits[0].who = `${t.sourceTitle} · ${t.artist}`
+      for (const { who, link, license } of t.instruments ?? []) {
+        assert.equal(license, "CC0-1.0")
+        assert.ok(typeof who === "string" && who.trim())
+        credits.push({ who, link })
+      }
+    }
     if (t.catalog) credits.push({ who: "Catalog entry", link: t.catalog })
     for (const a of credits) assert.equal(new URL(a.link).protocol, "https:")
     return { ...t, credits, description: t.moods.join(" · ") }
@@ -111,7 +130,8 @@ function recordingPlaylist() {
 const recordings = process.argv.includes("--recordings")
 const playlist = recordings ? recordingPlaylist() : studyPlaylist()
 const comparison = Boolean(playlist[0].stereo)
-const embedded = comparison && ["motion", "voices"].includes(playlist[0].variant)
+const arrangements = playlist[0].variant === "arrangement"
+const embedded = arrangements || (comparison && ["motion", "voices"].includes(playlist[0].variant))
 const { outputFiles } = await build({
   entryPoints: ["tools/listening/room.tsx"],
   bundle: true,
@@ -141,7 +161,7 @@ writeFileSync(index, head)
 if (embedded) {
   // Limit this self-contained format to small comparison sets. Append one mix at a time.
   for (const t of playlist) {
-    for (const { file, sha256 } of [t, t.stereo]) {
+    for (const { file, sha256 } of t.stereo ? [t, t.stereo] : [t]) {
       const bytes = readFileSync(join(folder, file))
       assert.equal(createHash("sha256").update(bytes).digest("hex"), sha256)
       appendFileSync(
@@ -162,18 +182,22 @@ writeFileSync(
 )
 writeFileSync(
   join(folder, "CREDITS.txt"),
-  (embedded || (comparison && playlist[0].variant === "width")
-    ? "Independent Focusify stereo edits of the CC0 sources listed below.\n\n"
-    : comparison
-      ? "Independent Focusify edits of the CC0 sources listed below.\nBinaural responses by Bill Gardner and Keith Martin, MIT Media Lab (1994). https://sound.media.mit.edu/resources/KEMAR.html\n\n"
-      : "") +
+  (arrangements
+    ? "Focusify · Deep work sessions\nOriginal arrangements using the stereo recordings and instruments credited below.\n\n"
+    : embedded || (comparison && playlist[0].variant === "width")
+      ? "Independent Focusify stereo edits of the CC0 sources listed below.\n\n"
+      : comparison
+        ? "Independent Focusify edits of the CC0 sources listed below.\nBinaural responses by Bill Gardner and Keith Martin, MIT Media Lab (1994). https://sound.media.mit.edu/resources/KEMAR.html\n\n"
+        : "") +
     playlist
       .map((t) =>
         [
           `${t.title} · ${t.style}`,
-          recordings
-            ? `${t.artist} · Stereo MP3 128 kbps · Level adjusted`
-            : "Original arrangement for Focusify.",
+          arrangements
+            ? `Focusify arrangement · ${t.bpm} BPM · Stereo MP3 128 kbps`
+            : recordings
+              ? `${t.artist} · Stereo MP3 128 kbps · Level adjusted`
+              : "Original arrangement for Focusify.",
           ...t.credits.map((a) => `CC0 1.0 · ${a.who} · ${a.link}`),
         ].join("\n"),
       )

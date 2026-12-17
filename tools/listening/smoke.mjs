@@ -11,7 +11,8 @@ const library = process.argv.includes("--recordings")
   ? JSON.parse(await readFile(join(work, "catalog.json"), "utf8"))
   : null
 const voices = library?.[0]?.variant === "voices"
-const livePulse = voices || library?.[0]?.variant === "motion"
+const arrangements = library?.[0]?.variant === "arrangement"
+const livePulse = arrangements || voices || library?.[0]?.variant === "motion"
 const reference = voices ? "Centered" : "Stereo"
 const screenshot = async (name) => {
   if (!process.env.ROOM_SCREENSHOTS) return
@@ -112,6 +113,23 @@ async function checkLibrary(rows) {
     await button(reference).click()
     await expect(audio).toHaveJSProperty("paused", true)
     await button(alternate).click()
+  } else if (arrangements) {
+    await expect(button("Off")).toHaveAttribute("aria-pressed", "true")
+    await button("Play excerpts").click()
+    for (const [index, t] of rows.entries()) {
+      const offset = t.excerptSeconds ?? t.seconds * 0.42
+      await playing(index + 1, offset - 0.3)
+      await expect(page.locator(".stagebar")).toContainText(`Excerpts · ${index + 1} / ${count}`)
+      await page.waitForFunction(() => window.hasSignal())
+      await audio.evaluate((a, start) => {
+        a.currentTime = start + 29.85
+      }, offset)
+    }
+    await expect(button("Play excerpts")).toBeVisible()
+    await expect(audio).toHaveJSProperty("paused", true)
+    await queue.first().click()
+    await playing(1)
+    await button("Pause").click()
   } else {
     for (const [name, field] of [
       ["Activity", "activities"],
@@ -167,7 +185,7 @@ async function checkLibrary(rows) {
       ["Medium", 24],
       ["High", 36],
     ]) {
-      if (level === (voices ? "Low" : "Off")) await page.keyboard.press("m")
+      if (level === (voices || arrangements ? "Low" : "Off")) await page.keyboard.press("m")
       else await button(level).click()
       await expect(button(level)).toHaveAttribute("aria-pressed", "true")
       await expect(page.locator(".pulse-row small")).toHaveText(`16 Hz · ${depth}%`)
@@ -193,15 +211,17 @@ async function checkLibrary(rows) {
   const saved = JSON.parse(await readFile(file, "utf8"))
   assert.equal(
     saved.collection,
-    voices
-      ? "focusify.voices.1"
-      : livePulse
-        ? "focusify.motion.1"
-        : rows[0].variant === "width"
-          ? "focusify.width.1"
-          : rows[0].stereo
-            ? "focusify.headphones.1"
-            : "focusify.recordings.1",
+    arrangements
+      ? "focusify.arrangement.1"
+      : voices
+        ? "focusify.voices.1"
+        : livePulse
+          ? "focusify.motion.1"
+          : rows[0].variant === "width"
+            ? "focusify.width.1"
+            : rows[0].stereo
+              ? "focusify.headphones.1"
+              : "focusify.recordings.1",
   )
   assert.equal(saved.tracks[0].artist, rows[0].artist)
   assert.equal(saved.tracks[0].stars, 4)

@@ -33,6 +33,8 @@ def read_ratings(data, previews):
         if all("artist" in t for t in previews.values())
         else "focusify.listening.1"
     )
+    if previews and all(t.get("variant") == "arrangement" for t in previews.values()):
+        collection = "focusify.arrangement.1"
     if previews and all("stereo" in t for t in previews.values()):
         variants = {t.get("variant") for t in previews.values()}
         if len(variants) != 1 or not variants <= {None, "width", "motion", "voices"}:

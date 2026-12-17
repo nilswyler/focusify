@@ -152,6 +152,12 @@ class RecordingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_ratings(export, recordings)
 
+        arrangements = {"a": dict(recordings["a"], variant="arrangement")}
+        session = dict(export, collection="focusify.arrangement.1")
+        self.assertEqual(read_ratings(session, arrangements)[0][0], 4)
+        with self.assertRaises(ValueError):
+            read_ratings(session, recordings)
+
         for variant in (None, "width", "motion", "voices"):
             recordings["a"].update(stereo={}, variant=variant)
             for key in ("headphones", "width", "motion", "voices"):
