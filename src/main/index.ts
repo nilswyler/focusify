@@ -90,6 +90,13 @@ function popup() {
   pop.show()
   pop.focus()
 }
+let refresh: NodeJS.Timeout | undefined
+function restartDetector() {
+  clearTimeout(refresh)
+  monitor?.()
+  monitor = undefined
+  configure()
+}
 function configure() {
   if (state.prefs.duck.enabled && !monitor)
     monitor = observe(
@@ -140,7 +147,13 @@ function act(c: Command) {
         state.warning = "Login launch requires the installed application."
       }
     }
-    configure()
+    const { duck } = state.prefs
+    if (duck.enabled !== last.duck.enabled || duck.detectSilence !== last.duck.detectSilence) {
+      restartDetector()
+    } else if (duck.exclude !== last.duck.exclude) {
+      clearTimeout(refresh)
+      refresh = setTimeout(restartDetector, 400)
+    }
   }
   publish(true)
 }
@@ -305,9 +318,7 @@ function start() {
   configure()
   powerMonitor.on("resume", () => {
     audio.webContents.send("wake")
-    monitor?.()
-    monitor = undefined
-    configure()
+    restartDetector()
   })
   app.on("activate", () => openMain())
   app.on("second-instance", () => openMain())
@@ -316,6 +327,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on("before-quit", () => {
   quitting = true
+  clearTimeout(refresh)
   menu?.stop()
   monitor?.()
   save()

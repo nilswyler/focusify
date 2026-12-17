@@ -64,7 +64,11 @@ const [result] = await packager({
   electronVersion,
   appBundleId: "org.focusify.desktop",
   appCategoryType: "public.app-category.music",
-  extendInfo: { LSMinimumSystemVersion: "14.2.0" },
+  extendInfo: {
+    LSMinimumSystemVersion: "14.2.0",
+    NSAudioCaptureUsageDescription:
+      "Focusify checks whether other apps are audible so music can resume after a pause. No audio is saved or shared.",
+  },
   extraResource: [resolve("dist/bin/activity"), notices],
   asar: true,
   prune: false,

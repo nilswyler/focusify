@@ -91,6 +91,11 @@ export function Settings({ s }: { s: State }) {
         <Toggle name="Automatic ducking" value={d.enabled} set={(enabled) => duck({ enabled })} />
         {d.enabled && (
           <>
+            <Toggle
+              name="Detect silent streams"
+              value={d.detectSilence}
+              set={(detectSilence) => duck({ detectSilence })}
+            />
             <Toggle name="Pause instead of ducking" value={d.pause} set={(pause) => duck({ pause })} />
             {!d.pause && (
               <NumberField
@@ -132,7 +137,15 @@ export function Settings({ s }: { s: State }) {
         <p>
           {s.detector === "unavailable"
             ? "Detection unavailable. Use manual volume or pause. Retrying automatically."
-            : "Checks active output streams only. Silent streams may also count. Exclusions match parts of macOS process or bundle names."}
+            : !d.detectSilence
+              ? "Open streams can keep music lowered. Silent stream detection needs System Audio Recording access. No audio is saved."
+              : s.detector === "fallback"
+                ? "Using stream activity. Check System Audio Recording access for Focusify in Privacy & Security, then toggle detection off and on."
+                : s.detector === "waiting"
+                  ? "Checking sound levels. Allow system audio access if macOS asks."
+                  : s.detector === "levels"
+                    ? "Sound detection active. Supported video players keep music lowered through quiet scenes. No audio is saved."
+                    : "Ready to check levels when another app plays audio. Allow system audio access if macOS asks."}
         </p>
       )}
       <h3>Modulation</h3>

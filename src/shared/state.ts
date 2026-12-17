@@ -37,6 +37,7 @@ const preferences = z
     duck: z
       .object({
         enabled: z.boolean(),
+        detectSilence: z.boolean().default(false),
         volume: gain,
         out: sec,
         in: sec,
@@ -66,7 +67,7 @@ export type Saved = z.infer<typeof disk>
 export type Runtime = {
   playing: boolean
   ducked: boolean
-  detector: "off" | "active" | "unavailable"
+  detector: "off" | "active" | "ready" | "waiting" | "levels" | "fallback" | "unavailable"
   warning: string
   completed: boolean
 }
@@ -91,6 +92,7 @@ export const initial = (): Saved => ({
     streak: true,
     duck: {
       enabled: true,
+      detectSilence: false,
       volume: 0.1,
       out: 300,
       in: 800,
