@@ -128,6 +128,30 @@ class ReviewTests(unittest.TestCase):
 
 
 class RecordingTests(unittest.TestCase):
+    def test_ratings_use_credits_from_the_library(self):
+        from review import read_ratings
+
+        recordings = {"a": {"title": "A", "style": "Drone", "artist": "Composer"}}
+        export = {
+            "collection": "focusify.recordings.1",
+            "tracks": [
+                {
+                    "id": "a",
+                    "title": "A",
+                    "stars": 4,
+                    "artist": "Untrusted",
+                    "note": "smooth",
+                }
+            ],
+        }
+        self.assertEqual(
+            read_ratings(export, recordings),
+            [(4, "Drone", [(4, "A", "Composer", "smooth")])],
+        )
+        export["collection"] = "focusify.listening.1"
+        with self.assertRaises(ValueError):
+            read_ratings(export, recordings)
+
     def test_allowlist(self):
         import recordings
 

@@ -3,7 +3,7 @@
 import argparse
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import mean
 
@@ -28,7 +28,12 @@ TAGS = {
 
 
 def read_ratings(data, previews):
-    if not isinstance(data, dict) or data.get("collection") != "focusify.listening.1":
+    collection = (
+        "focusify.recordings.1"
+        if all("artist" in t for t in previews.values())
+        else "focusify.listening.1"
+    )
+    if not isinstance(data, dict) or data.get("collection") != collection:
         raise ValueError("Expected a listening room ratings export")
     items = data.get("tracks")
     if not isinstance(items, list) or len(items) != len(previews):
@@ -53,7 +58,9 @@ def read_ratings(data, previews):
         ):
             raise ValueError("Invalid rating or different collection")
         if stars:
-            by_style[piece["style"]].append((stars, piece["title"], piece["bpm"], note))
+            by_style[piece["style"]].append(
+                (stars, piece["title"], piece.get("artist") or piece["bpm"], note)
+            )
     return sorted(
         (
             (mean(x[0] for x in rows), style, sorted(rows, reverse=True))
@@ -122,6 +129,11 @@ def main():
         "--find", help="Match all terms in title, tags, creator or collection"
     )
     a.add_argument("--ratings", type=Path, help="Summarize an exported JSON file")
+    a.add_argument(
+        "--recordings",
+        action="store_true",
+        help="Review full recordings from catalog.json",
+    )
     a.add_argument("--style", choices=TAGS)
     a.add_argument("--limit", type=int, default=8)
     a.add_argument(
@@ -132,17 +144,29 @@ def main():
         a.error("Provide a positive limit and a search, style or ratings file")
     work = args.workspace
     styles = [args.style]
+    if args.recordings and (
+        not args.ratings or args.find or args.research or args.style
+    ):
+        a.error("--recordings requires --ratings and a recording room directory")
     if args.ratings:
-        previews = {}
-        for i in range(1, 31):
-            p = json.loads((work / f"media/{i:02}.json").read_text())
-            previews[p["id"]] = p
+        if args.recordings:
+            previews = {
+                row["id"]: row
+                for row in json.loads((work / "catalog.json").read_text())
+            }
+        else:
+            previews = {}
+            for i in range(1, 31):
+                p = json.loads((work / f"media/{i:02}.json").read_text())
+                previews[p["id"]] = p
         report = read_ratings(json.loads(args.ratings.read_text()), previews)
-        print(f"{sum(len(rows) for _, _, rows in report)}/30 rated")
+        counts = Counter(p["style"] for p in previews.values())
+        print(f"{sum(len(rows) for _, _, rows in report)}/{len(previews)} rated")
         for average, style, rows in report:
-            print(f"\n{style}  {average:.1f}/5  ({len(rows)}/2)")
-            for stars, title, bpm, note in rows:
-                print(f"  {stars}  {title} · {bpm} BPM  {text(note)}")
+            print(f"\n{text(style)}  {average:.1f}/5  ({len(rows)}/{counts[style]})")
+            for stars, title, detail, note in rows:
+                label = text(detail) if args.recordings else f"{detail} BPM"
+                print(f"  {stars}  {text(title)} · {label}  {text(note)}")
         if not args.find and not args.style:
             if not args.research:
                 return
