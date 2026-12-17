@@ -47,3 +47,29 @@ class DiscoveryTests(unittest.TestCase):
         self.assertAlmostEqual(result["pulse_hz"][0], 16, places=1)
         with self.assertRaises(ValueError):
             analyze(np.zeros((SR, 2)))
+
+
+class ScoreTests(unittest.TestCase):
+    def test_two_per_style(self):
+        from score import BOOK
+
+        self.assertEqual(len({style for style, _, _ in BOOK}), 15)
+        pieces = [p for _, left, right in BOOK for p in [left, right]]
+        self.assertEqual(len({p.title for p in pieces}), 30)
+        for piece in pieces:
+            self.assertRegex(piece.line, r"^[0-4]{16}$")
+            self.assertRegex(piece.changes, r"^[1-7]+$")
+
+    def test_drum_envelopes(self):
+        from score import drums
+
+        class Probe:
+            rng = np.random.default_rng(0)
+
+            def put(self, layer, voice, note, start, beats, vol, pan=0):
+                if vol < 0 or beats < 0.1 or abs(pan) > 1:
+                    raise ValueError("bad envelope")
+
+        for g in (0, 1, 2, 3, 4, 5, 6, 7, 11, 12):
+            for bar in range(4):
+                drums(Probe(), g, bar, bar % 2, 0.8)
