@@ -1,0 +1,104 @@
+import { _electron as electron } from "playwright"
+import { mkdtempSync, readFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
+const profile = mkdtempSync(join(tmpdir(), "focusify-"))
+console.log(profile)
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const launch = async () =>
+  electron.launch({ args: ["."], env: { ...process.env, FOCUSIFY_TEST_DIR: profile } })
+const app = await launch()
+const log = []
+app.on("console", (m) => {
+  if (m.type() === "error") console.log(m.text(), m.location().url)
+})
+try {
+  app.process().stderr.on("data", (s) => console.log(s.toString().slice(0, 400)))
+  app.on("window", (w) => {
+    w.on("console", (m) => {
+      if (m.type() === "error") console.log(m.text(), m.location().url)
+    })
+    w.on("pageerror", (e) => log.push(e.message))
+  })
+  await wait(1900)
+  const page = app.windows().find((w) => w.url().endsWith("#main"))
+  console.log(
+    app.windows().map((w) => w.url()),
+    log,
+  )
+  if (!page) throw Error("Missing main")
+  page.setDefaultTimeout(4000)
+  const shot = async (w, name) => {
+    if (process.env.SHOTS)
+      await w.screenshot({ scale: "css", path: join(process.env.SHOTS, `${name}.png`) })
+  }
+  await shot(page, "full")
+  await page.getByLabel("Volume", { exact: true }).fill("1")
+  await page.getByLabel("Play", { exact: true }).click()
+  await wait(2400)
+  console.log(await page.locator(".timer").innerText(), await page.locator("aside").allTextContents())
+  assert.match(await page.locator(".timer").innerText(), /0:0[1-4]/)
+  await page.evaluate(() => window.focusify.command("popup"))
+  const pop = app.windows().find((w) => w.url().endsWith("#popup"))
+  pop.setDefaultTimeout(3500)
+  await wait(400)
+  await shot(pop, "popup")
+  await pop.getByLabel("Next", { exact: true }).click()
+  await pop.getByLabel("Browse", { exact: true }).click()
+  await shot(pop, "browse")
+  await pop.getByText("Explore", { exact: true }).click()
+  await pop.getByText("Piano", { exact: true }).click()
+  await pop.getByLabel("Add favorite").click()
+  await pop.getByText("High", { exact: true }).click()
+  await pop.getByTitle("Session duration").click()
+  await pop.getByText("25 min", { exact: true }).click()
+  await wait(350)
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows()) w.close()
+  })
+  await wait(2400)
+  const seconds = await page.locator(".timer").innerText()
+  console.log("background", seconds)
+  assert.match(seconds, /24:5/)
+  const visible = await app.evaluate(
+    ({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length,
+  )
+  assert.equal(visible, 0)
+  if (process.env.DUCK_FILE) {
+    const sound = spawn("afplay", ["-v", "0.002", "-t", "3", process.env.DUCK_FILE])
+    await wait(1950)
+    console.log("duck", await pop.locator(".status").textContent())
+    assert.match(await pop.locator(".status").textContent(), /Lowered/)
+    if (sound.exitCode === null) await new Promise((r) => sound.once("close", r))
+    await wait(3100)
+    assert.equal(await pop.locator(".status").textContent(), "")
+  }
+  await page.evaluate(() => window.focusify.command("show"))
+  await page.getByText("Settings", { exact: true }).click()
+  await shot(page, "settings")
+  await page.getByLabel("Pause", { exact: true }).click()
+  console.log(
+    "metrics",
+    await app.evaluate(({ app }) =>
+      app.getAppMetrics().map((m) => [m.type, m.cpu.percentCPUUsage, m.memory.workingSetSize]),
+    ),
+  )
+  assert.deepEqual(log, [])
+} finally {
+  await app.close()
+}
+const saved = JSON.parse(readFileSync(join(profile, "session.json")))
+assert.equal(saved.track.genre, "Piano")
+assert.equal(saved.favorites.length, 1)
+const again = await launch()
+try {
+  await wait(1300)
+  const p = again.windows().find((w) => w.url().endsWith("#main"))
+  assert.match(await p.locator(".details").innerText(), /Piano/)
+  assert.equal(await p.getByLabel("Play", { exact: true }).count(), 1)
+  console.log("restart OK")
+} finally {
+  await again.close()
+}

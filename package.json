@@ -13,7 +13,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "start": "npm run build && electron .",
     "package": "npm run check && node scripts/package.mjs",
-    "render": "tsx scripts/render.ts"
+    "render": "tsx scripts/render.ts",
+    "smoke": "npm run build && node scripts/smoke.mjs"
   },
   "repository": {
     "type": "git",
