@@ -34,3 +34,16 @@ test("reject malformed IPC, infinite session keeps going", () => {
   for (let i = 0; i < 100000; i++) tick(s)
   assert.ok(s.playing && s.elapsed === 100000)
 })
+test("interval timer hands off to the break and stops after four work periods", () => {
+  const s = restore("")
+  apply(s, { prefs: { minutes: 115, intervals: true } })
+  apply(s, "play")
+  s.elapsed = 1499
+  assert.equal(clock(s), "0:01")
+  tick(s)
+  assert.equal(clock(s), "5:00")
+  s.elapsed = 6899
+  tick(s)
+  assert.equal(clock(s), "0:00")
+  assert.ok(restore(JSON.stringify(s)).completed)
+})

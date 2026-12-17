@@ -16,7 +16,17 @@ import {
 import { readFileSync, writeFileSync, renameSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { apply, command, clock, disk, restore, tick, type Command, type State } from "../shared/state"
+import {
+  apply,
+  command,
+  clock,
+  phase,
+  disk,
+  restore,
+  tick,
+  type Command,
+  type State,
+} from "../shared/state"
 import { observe } from "./duck"
 import { placement } from "./geometry"
 
@@ -228,7 +238,9 @@ function start() {
   ipcMain.on("audio", (e, value) => {
     if (!trusted(e) || e.sender !== audio.webContents) return
     if (value === "tick") {
+      const before = phase(state)
       tick(state)
+      if (before && before !== phase(state)) audio.webContents.send("chime")
       publish(state.elapsed % 10 === 0 || state.completed, !state.completed)
     }
     if (value === "error") {

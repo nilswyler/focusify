@@ -7,6 +7,9 @@ const api: Bridge = {
     ipcRenderer.send("sync")
   },
   report: (kind) => ipcRenderer.send("audio", kind),
+  chime: (fn) => {
+    ipcRenderer.on("chime", () => fn())
+  },
   wake: (fn) => {
     ipcRenderer.on("wake", () => fn())
   },

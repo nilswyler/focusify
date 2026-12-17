@@ -3,6 +3,7 @@ export interface Bridge {
   command: (action: Command) => void
   watch: (callback: (state: State) => void) => void
   report: (kind: "tick" | "error" | "ready") => void
+  chime: (callback: () => void) => void
   wake: (callback: () => void) => void
 }
 declare global {

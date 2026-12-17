@@ -31,7 +31,7 @@ import {
 import "@fontsource-variable/outfit"
 import "./style.css"
 import { activities, genres, levels, modes, title, type Mode, type Track } from "../shared/catalog"
-import { clock, same, streak, type State } from "../shared/state"
+import { phase, clock, same, streak, type State } from "../shared/state"
 import { change, Choice, dispatch, Icon, Sheet } from "./controls"
 import { Settings } from "./settings"
 const compact = location.hash === "#popup"
@@ -68,7 +68,7 @@ function Transport({ s, mini = false }: { s: State; mini?: boolean }) {
 function Duration({ s, close }: { s: State; close: () => void }) {
   const [custom, set] = useState("")
   function save(minutes: number) {
-    change({ minutes })
+    change({ minutes, intervals: false })
     dispatch("reset")
     close()
   }
@@ -86,6 +86,16 @@ function Duration({ s, close }: { s: State; close: () => void }) {
           </button>
         ))}
       </div>
+      <Choice
+        on={Boolean(s.prefs.intervals)}
+        click={() => {
+          change({ minutes: 115, intervals: true })
+          dispatch("reset")
+          close()
+        }}
+      >
+        Pomodoro · 4 × 25 min with 5 min breaks
+      </Choice>
       <form
         className="row custom"
         onSubmit={(e) => {
@@ -253,9 +263,7 @@ function App({ s }: { s: State }) {
               ? p.duck.pause
                 ? "Paused for other audio"
                 : "Lowered for other audio"
-              : s.playing
-                ? ""
-                : ""}
+              : phase(s)}
         </div>
         <Transport s={s} />
         <div className="row volume">

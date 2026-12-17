@@ -24,6 +24,7 @@ const chord = z
 const preferences = z
   .object({
     volume: gain,
+    intervals: z.boolean().optional(),
     minutes: z.int().min(0).max(720),
     login: z.boolean(),
     dock: z.boolean(),
@@ -75,6 +76,7 @@ export const initial = (): Saved => ({
   prefs: {
     volume: 0.52,
     minutes: 0,
+    intervals: false,
     login: false,
     dock: true,
     timer: false,
@@ -110,7 +112,14 @@ export function restore(json: string): State {
   } catch {
     /* first launch or malformed file */
   }
-  return { ...saved, playing: false, ducked: false, detector: "off", warning: "", completed: false }
+  return {
+    ...saved,
+    playing: false,
+    ducked: false,
+    detector: "off",
+    warning: "",
+    completed: Boolean(saved.prefs.minutes && saved.elapsed >= saved.prefs.minutes * 60),
+  }
 }
 export const command = z.union([
   z.enum([
@@ -194,8 +203,18 @@ export function tick(s: State) {
     s.completed = true
   }
 }
+export function phase(s: State) {
+  if (!s.prefs.intervals || s.completed) return ""
+  const round = Math.floor(s.elapsed / 1800) + 1
+  return (s.elapsed % 1800 < 1500 ? "Work" : "Break") + " · " + round + " of 4"
+}
 export function clock(s: State) {
-  const seconds = s.prefs.minutes ? Math.max(0, s.prefs.minutes * 60 - s.elapsed) : s.elapsed
+  const seconds =
+    s.prefs.intervals && !s.completed
+      ? (s.elapsed % 1800 < 1500 ? 1500 : 1800) - (s.elapsed % 1800)
+      : s.prefs.minutes
+        ? Math.max(0, s.prefs.minutes * 60 - s.elapsed)
+        : s.elapsed
   return [Math.floor(seconds / 60), String(seconds % 60).padStart(2, "0")].join(":")
 }
 export function sound(s: State) {
