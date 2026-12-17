@@ -16,7 +16,7 @@ function random() {
   return seed / 4294967296
 }
 function shade(g, ...c) {
-  for (const [i, v] of c.entries()) g.addColorStop(i / (c.length - 1), "#" + v)
+  for (const [i, v] of c.entries()) g.addColorStop(i / (c.length - 1), `#${v}`)
   return g
 }
 const { PI, sin, cos } = Math
@@ -41,15 +41,15 @@ for (const [id, [night, dawn, haze, sun, rock]] of colors.entries()) {
       random() * w,
       random() * h * 0.52,
       0.28 + random() * 1.3,
-      "#fffbfe" + (40 + Math.floor(random() * 160)).toString(16),
+      `#fffbfe${(40 + Math.floor(random() * 160)).toString(16)}`,
     )
   disk(
     x,
     y,
     790,
-    shade(c.createRadialGradient(x, y, 0, x, y, 790), sun + "cc", haze + "55", dawn + "00"),
+    shade(c.createRadialGradient(x, y, 0, x, y, 790), `${sun}cc`, `${haze}55`, `${dawn}00`),
   )
-  disk(x, y, r, shade(c.createLinearGradient(x, y - r, x, y + r), sun, sun + "68"))
+  disk(x, y, r, shade(c.createLinearGradient(x, y - r, x, y + r), sun, `${sun}68`))
   for (let i = 0; i < 3; i++) {
     c.strokeStyle = "#fff3e851"
     c.lineWidth = 0.85
@@ -62,9 +62,9 @@ for (const [id, [night, dawn, haze, sun, rock]] of colors.entries()) {
       b = 240 + random() * 280
     c.fillStyle = shade(
       c.createLinearGradient(a - 200, 0, a + 200, 0),
-      sun + "00",
-      sun + "1c",
-      sun + "00",
+      `${sun}00`,
+      `${sun}1c`,
+      `${sun}00`,
     )
     c.fillRect(a - 200, b, 400, 1 + random() * 4)
   }
@@ -88,11 +88,11 @@ for (const [id, [night, dawn, haze, sun, rock]] of colors.entries()) {
     for (let u = 0; u <= w; u += 2) c.lineTo(u, ridge(u))
     c.lineTo(w, h)
     c.fill()
-    c.fillStyle = "#" + night + Math.round(23 + j * 24).toString(16)
+    c.fillStyle = `#${night}${Math.round(23 + j * 24).toString(16)}`
     c.fill()
     for (let k = 0; k < 55; k++) {
       c.beginPath()
-      c.strokeStyle = "#" + sun + Math.round((j % 2 ? 98 : 48) * Math.exp(-k / 22) + 16).toString(16)
+      c.strokeStyle = `#${sun}${Math.round((j % 2 ? 98 : 48) * Math.exp(-k / 22) + 16).toString(16)}`
       c.lineWidth = k === 0 ? 1.6 : 0.8
       for (let u = 0; u <= w; u += 4) c.lineTo(u, ridge(u, k * (2.4 + j * 0.5)))
       c.stroke()

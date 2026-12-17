@@ -62,5 +62,5 @@ export function hash(n: number) {
 }
 export function title(t: Track) {
   const id = hash(t.seed + genres.indexOf(t.genre) * 73)
-  return first[id % 16] + " " + last[(id >>> 8) % 16]
+  return `${first[id % 16]} ${last[(id >>> 8) % 16]}`
 }

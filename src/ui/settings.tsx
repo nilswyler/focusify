@@ -1,0 +1,190 @@
+import { useState } from "react"
+import { modes, type Mode } from "../shared/catalog"
+import type { Prefs, State } from "../shared/state"
+import { change, dispatch } from "./controls"
+function Toggle({ value, name, set }: { value: boolean; name: string; set: (b: boolean) => void }) {
+  return (
+    <label className="row field">
+      {name}
+      <input type="checkbox" checked={value} onChange={(e) => set(e.target.checked)} />
+    </label>
+  )
+}
+function NumberField({
+  name,
+  value,
+  max,
+  min = 0,
+  step = 1,
+  set,
+}: {
+  name: string
+  value: number
+  max: number
+  min?: number
+  step?: number
+  set: (n: number) => void
+}) {
+  return (
+    <label className="row field">
+      {name}
+      <input
+        type="number"
+        defaultValue={value}
+        max={max}
+        min={min}
+        step={step}
+        onBlur={(e) => {
+          const x = e.target.valueAsNumber
+          if (e.target.checkValidity() && Number.isFinite(x)) set(x)
+          else e.target.value = String(value)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur()
+        }}
+      />
+    </label>
+  )
+}
+const actions = { toggle: "Play or pause", next: "Next", previous: "Previous", show: "Open Focusify" }
+export function Settings({ s }: { s: State }) {
+  const p = s.prefs,
+    d = p.duck
+  const [mode, setMode] = useState<Mode>(s.track.mode)
+  const pulse = p.sound[mode]
+  function sound(delta: Partial<typeof pulse>) {
+    change({ sound: { ...p.sound, [mode]: { ...pulse, ...delta } } })
+  }
+  function duck(delta: Partial<Prefs["duck"]>) {
+    change({ duck: { ...d, ...delta } })
+  }
+  return (
+    <>
+      <h3>Desktop</h3>
+      <div className="group">
+        <Toggle name="Launch at login" value={p.login} set={(login) => change({ login })} />
+        <Toggle name="Show Dock icon" value={p.dock} set={(dock) => change({ dock })} />
+        <Toggle name="Show timer in menu bar" value={p.timer} set={(timer) => change({ timer })} />
+        <Toggle name="Show listening streak" value={p.streak} set={(streak) => change({ streak })} />
+      </div>
+      <h3>Other audio</h3>
+      <div className="group">
+        <Toggle name="Automatic ducking" value={d.enabled} set={(enabled) => duck({ enabled })} />
+        {d.enabled && (
+          <>
+            <Toggle name="Pause instead of ducking" value={d.pause} set={(pause) => duck({ pause })} />
+            {!d.pause && (
+              <NumberField
+                name="Duck volume (%)"
+                value={Math.round(d.volume * 100)}
+                max={100}
+                set={(n) => duck({ volume: n / 100 })}
+              />
+            )}
+            {(
+              [
+                ["out", "Fade out"],
+                ["in", "Fade in"],
+                ["delay", "Resume delay"],
+                ["min", "Minimum interruption"],
+              ] as const
+            ).map(([key, name]) => (
+              <NumberField
+                key={key}
+                name={`${name} (ms)`}
+                value={d[key]}
+                max={30000}
+                set={(n) => duck({ [key]: n })}
+              />
+            ))}
+            <label className="field block">
+              Excluded apps
+              <input
+                placeholder="Chrome, Spotify, us.zoom"
+                value={d.exclude}
+                maxLength={1200}
+                onChange={(e) => duck({ exclude: e.target.value })}
+              />
+            </label>
+          </>
+        )}
+      </div>
+      {d.enabled && (
+        <p>
+          {s.detector === "unavailable"
+            ? "Detection unavailable. Use manual volume or pause. Retrying automatically."
+            : "Checks active output streams only. Silent streams may also count. Exclusions match parts of macOS process or bundle names."}
+        </p>
+      )}
+      <h3>Modulation</h3>
+      <div className="group">
+        <label className="row field">
+          Activity
+          <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+            {modes.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </label>
+        <NumberField
+          key={`${mode}hz`}
+          name="Rate (Hz)"
+          value={pulse.hz}
+          min={0.25}
+          max={24}
+          step={0.25}
+          set={(hz) => sound({ hz })}
+        />
+        <NumberField
+          key={`${mode}depth`}
+          name="Maximum depth (%)"
+          min={1}
+          value={Math.round(pulse.depth * 100)}
+          max={30}
+          set={(x) => sound({ depth: x / 100 })}
+        />
+      </div>
+      <p>A gentle pulse in the instruments. Choose Off in the player to hear the untreated mix.</p>
+      <h3>Global shortcuts</h3>
+      <div className="group">
+        {Object.entries(actions).map(([k, name]) => {
+          const current = p.keys[k as keyof typeof actions]
+          return (
+            <label className="row field" key={k}>
+              {name}
+              <input
+                readOnly
+                className="key"
+                placeholder="Click to set"
+                value={current
+                  .replace("CommandOrControl+", "⌘ ")
+                  .replace("Alt+", "⌥ ")
+                  .replace("Shift+", "⇧ ")
+                  .replace("Control+", "⌃ ")}
+                onKeyDown={(e) => {
+                  if (e.key === "Tab") return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  const key = e.code.replace(/^Key|^Digit|^Arrow/, "")
+                  const mods = [
+                    e.metaKey && "CommandOrControl",
+                    e.ctrlKey && "Control",
+                    e.shiftKey && "Shift",
+                    e.altKey && "Alt",
+                  ].filter(Boolean)
+                  if (e.key === "Backspace") change({ keys: { ...p.keys, [k]: "" } })
+                  else if (mods.length && /^(?:[A-Z0-9]|Space|Left|Right|Up|Down|F\d{1,2})$/.test(key))
+                    change({ keys: { ...p.keys, [k]: [...mods, key].join("+") } })
+                }}
+              />
+            </label>
+          )
+        })}
+      </div>
+      <p>Click a field and press a shortcut. Delete clears it.</p>
+      <button className="quiet" type="button" onClick={() => dispatch("quit")}>
+        Quit Focusify
+      </button>
+    </>
+  )
+}

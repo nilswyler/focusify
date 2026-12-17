@@ -19,6 +19,6 @@ test("each style develops through 40 minutes with distinct eight-bar phrases", (
           ),
         )
     }
-    assert.ok(signatures.size > tempo(t) * 0.58, genre + " " + signatures.size)
+    assert.ok(signatures.size > tempo(t) * 0.58, `${genre} ${signatures.size}`)
   }
 })

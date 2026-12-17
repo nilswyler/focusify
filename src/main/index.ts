@@ -39,8 +39,8 @@ let quitting = false,
 function save() {
   if (!state) return
   try {
-    writeFileSync(file + ".tmp", JSON.stringify(disk.parse(state)), { mode: 0o600 })
-    renameSync(file + ".tmp", file)
+    writeFileSync(`${file}.tmp`, JSON.stringify(disk.parse(state)), { mode: 0o600 })
+    renameSync(`${file}.tmp`, file)
   } catch {
     state.warning = "Could not save to Application Support."
   }
@@ -88,7 +88,7 @@ function shortcuts() {
     try {
       if (globalShortcut.register(key, () => act(action as Command))) continue
     } catch {}
-    state.warning = "Shortcut unavailable · " + key
+    state.warning = `Shortcut unavailable · ${key}`
   }
 }
 function act(c: Command) {
@@ -168,17 +168,17 @@ function windowFor(role: "main" | "popup" | "audio") {
       publish()
     }
     setTimeout(() => {
-      if (!quitting) void w.loadURL(base + "#" + role)
+      if (!quitting) void w.loadURL(`${base}#${role}`)
     }, 1000)
   })
-  void w.loadURL(base + "#" + role)
+  void w.loadURL(`${base}#${role}`)
   return w
 }
 function trusted(e: IpcMainEvent) {
   return (
     [main, pop, audio].some((w) => w?.webContents === e.sender) &&
     e.senderFrame === e.sender.mainFrame &&
-    e.senderFrame.url.startsWith(base + "#")
+    e.senderFrame.url.startsWith(`${base}#`)
   )
 }
 function start() {
