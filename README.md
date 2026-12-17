@@ -1,0 +1,42 @@
+# focusify
+
+An open-source music player for Apple Silicon Macs. Choose an activity and a style, then let a new instrumental score unfold for a timer, a set of work intervals or as long as you like. The music is generated locally. There are no accounts, subscriptions, ads or analytics.
+
+![The activity browser and player in focusify](docs/desktop.png)
+
+## Get started
+
+Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://github.com/nilswyler/focusify/releases) for builds. Open the disk image, drag **focusify** to Applications and launch it. Early builds are ad-hoc signed and lack Apple notarization. macOS can block a downloaded copy. You can also [build locally](docs/Development.md).
+
+- **Start** offers Focus, Relax, Sleep and Meditate. Choose an activity to start its suggested instrument mix. The note button in the player changes style. Explore lets you filter all eight.
+- **Menu bar** opens the compact player. Use the downward chevron to browse, the miniature player to return, and the diagonal arrows to open the full window. Right-click the status icon for transport and Quit. Closing the windows keeps the session running.
+- **Timer** shows elapsed time with ∞ or time left in a timed session. Choose a preset, enter 1–720 minutes or try four 25-minute intervals separated by three 5-minute breaks. A soft chime marks the transitions and the music continues during breaks. Selecting a new duration or starting an activity resets the timer. Skipping compositions keeps it running.
+- **Library** remembers the last 100 distinct compositions and up to 100 favorites. A heart saves the musical seed, activity and style. Reopening the app restores the session paused, near the last bar.
+- **Modulation** adds an adjustable pulse to selected instruments. Compare Off, Low, Medium and High. Each listening mode remembers its own level, rate and maximum depth. These controls change the sound. No cognitive or medical outcome has been established for focusify.
+
+### When another app plays sound
+
+By default, a second of sustained external output lowers the music to 10% of your chosen volume over 300 ms. After two quiet seconds it returns over 800 ms. Settings lets you change every value, pause instead, disable detection or exclude comma-separated fragments of process or bundle names. For example, enter `chrome, zoom` to ignore matching processes.
+
+The helper checks macOS output activity, including other output devices. It never requests audio buffers or saves an app list. A silent open stream can count as active. Some apps use a shared helper whose name differs from the visible app. If detection fails, playback stays under manual control and Settings shows the status. Try disabling ducking if a background app holds an output open.
+
+### Keys
+
+| Action | Default |
+| --- | --- |
+| Play or pause globally | ⌘ ⌥ Space |
+| Previous or next globally | ⌘ ⌥ ← or → |
+| Play or pause in the window | ⌘ P |
+| Previous or next in the window | ⌘ ← or → |
+| Settings | ⌘ , |
+| Quit | ⌘ Q |
+
+Use **Settings → Global shortcuts** to reassign or clear a shortcut. Keyboard Delete clears the focused field. macOS or another app can reserve a combination. The app also offers system media commands through Media Session.
+
+## Local data and credits
+
+Preferences and listening history live in `~/Library/Application Support/focusify/session.json`. To reset, quit the app and move this file aside. The program uses no server or online music service.
+
+[Development and testing](docs/Development.md) · [Audio design](docs/Audio.md) · [Sound credits](ASSETS.md) · [MIT license](LICENSE)
+
+The artwork is original. The studio instrument recordings are from VSCO Community Edition. The UI uses Outfit and Lucide. Bundled third-party license texts are in the app’s Contents/Resources/Notices directory.
