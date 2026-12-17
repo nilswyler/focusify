@@ -11,3 +11,7 @@ samples/
 .env*
 *.pem
 *.p12
+
+# Private listening workspaces
+.listening/
+__pycache__/
