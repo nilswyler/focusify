@@ -1,6 +1,6 @@
 {
   "files": {
-    "includes": ["src/**", "tests/**", "scripts/**", "vite.config.ts"]
+    "includes": ["src/**", "tests/**", "scripts/**", "tools/listening/**", "vite.config.ts"]
   },
   "formatter": {
     "enabled": true,
@@ -18,7 +18,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/ui/style.css"],
+      "includes": ["src/ui/style.css", "tools/listening/room.css"],
       "linter": {
         "rules": {
           "style": {

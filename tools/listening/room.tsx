@@ -1,0 +1,737 @@
+import { useState, useEffect, useRef } from "react"
+import { createRoot } from "react-dom/client"
+import {
+  Download,
+  Star,
+  X,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Repeat1,
+  Volume2,
+  VolumeX,
+  Info,
+  Check,
+  ArrowRightLeft,
+  ChevronDown,
+  Upload,
+  Keyboard,
+  Search,
+  ListMusic,
+  Music2,
+  ArrowLeft,
+  ChevronRight,
+} from "lucide-react"
+import { Brand } from "../../src/ui/brand"
+import { Artwork } from "../../src/ui/artwork"
+import type { Track } from "../../src/shared/catalog"
+type Recording = {
+  id: string
+  title: string
+  description: string
+  style: string
+  bpm: number
+  file: string
+  seconds: number
+  wave: number[]
+  credits: { link: string; who: string }[]
+}
+declare const PLAYLIST: Recording[]
+const tracks = PLAYLIST
+const storageKey = "focusify.listening.1"
+type Reaction = { stars: number; note: string }
+type Ratings = Record<string, Reaction>
+const empty: Reaction = { stars: 0, note: "" }
+const filters = ["All", "Unrated", "Rated", "Top rated"]
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`
+function clean(raw: unknown) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid ratings")
+  const saved: Ratings = {}
+  for (const [id, r] of Object.entries(raw)) {
+    if (
+      !tracks.some((t) => id === t.id) ||
+      !r ||
+      !Number.isInteger(r.stars) ||
+      r.stars < 0 ||
+      r.stars > 5 ||
+      typeof r.note !== "string" ||
+      r.note.length > 700
+    )
+      throw Error("Invalid track rating")
+    saved[id] = { stars: r.stars, note: r.note }
+  }
+  return saved
+}
+function restore() {
+  try {
+    return { data: clean(JSON.parse(localStorage.getItem(storageKey) || "{}")), writable: true }
+  } catch {
+    return { data: {} as Ratings, writable: false }
+  }
+}
+const initial = restore()
+const demo: Track[] = tracks.map((t, index) => ({
+  mode: "Focus",
+  genre: "Minimal electronic",
+  activity: t.style,
+  seed: 110 + index * 1021,
+}))
+const colors = [
+  0, 8, 29, 21, -22, -34, 48, 56, -29, -39, 28, 44, 152, 144, 144, 163, 173, 182, 182, 167, 63, 76, 23,
+  55, -54, -72, -72, -48, 31, 47,
+]
+function Cover({ i, big = false }: { i: number; big?: boolean }) {
+  return (
+    <div className={big ? "cover big" : "cover"} style={{ filter: `hue-rotate(${colors[i]}deg)` }}>
+      <Artwork size={big ? "hero" : "thumb"} track={demo[i]} />
+    </div>
+  )
+}
+function Room() {
+  const [ratings, setRatings] = useState<Ratings>(initial.data)
+  const [persist, setPersist] = useState(initial.writable)
+  const [selected, select] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [position, setPosition] = useState(0)
+  const [repeat, setRepeat] = useState(false)
+  const [volume, setVolume] = useState(0.65)
+  const [tab, setTab] = useState(0)
+  const [search, find] = useState("")
+  const [hover, preview] = useState(0)
+  const [modal, setModal] = useState<"sources" | "feedback" | "help" | null>(null)
+  const [issue, warn] = useState("")
+  const [library, setLibrary] = useState(false)
+  const player = useRef<HTMLAudioElement>(null)
+  const queue = useRef<HTMLDivElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const pending = useRef<{ time: number; id: number } | null>(null)
+  const last = useRef(0.65)
+  const track = tracks[selected]
+  const rating = ratings[track.id] ?? empty
+  const total = Object.values(ratings).filter((x) => x.stars > 0).length
+  const choices = tracks
+    .map((_, i) => i)
+    .filter((i) => {
+      const t = tracks[i],
+        v = ratings[t.id]?.stars || 0
+      return (
+        [true, !v, v > 0, v >= 4][tab] &&
+        `${t.style} ${t.title}`.toLowerCase().includes(search.trim().toLowerCase())
+      )
+    })
+  const store = (value: Ratings) => {
+    setRatings(value)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(value))
+      setPersist(true)
+    } catch {
+      setPersist(false)
+    }
+  }
+  const rate = (patch: Partial<Reaction>) => store({ ...ratings, [track.id]: { ...rating, ...patch } })
+  useEffect(() => {
+    const receive = (e: StorageEvent) => {
+      if (e.key === storageKey && e.newValue) {
+        try {
+          setRatings(clean(JSON.parse(e.newValue)))
+        } catch {}
+      }
+    }
+    window.addEventListener("storage", receive)
+    return () => window.removeEventListener("storage", receive)
+  }, [])
+  useEffect(() => {
+    if (modal) dialog.current?.showModal()
+    else dialog.current?.close()
+  }, [modal])
+  useEffect(() => {
+    if (player.current) player.current.volume = volume
+  }, [volume])
+  const play = () => {
+    warn("")
+    player.current?.play().catch((e) => {
+      if (e.name !== "AbortError")
+        warn("Playback failed. Check that the media folder is beside the player.")
+    })
+  }
+  const toggle = () => (player.current?.paused ? play() : player.current?.pause())
+  const go = (i: number, keep = false, auto = true) => {
+    const a = player.current
+    if (!a) return
+    setLibrary(false)
+    if (i === selected) {
+      if (auto && keep && a.paused) play()
+      else if (auto && !keep) toggle()
+      return
+    }
+    const time = keep ? Math.min(a.currentTime, tracks[i].seconds - 0.3) : 0
+    pending.current = { time, id: i }
+    a.pause()
+    a.src = tracks[i].file
+    select(i)
+    setPosition(time)
+    preview(0)
+    warn("")
+    if (auto) play()
+  }
+  const step = (dir: number, autoplay = true) => {
+    let id: number | undefined
+    if (dir > 0) id = choices.find((i) => i > selected)
+    else
+      id = choices
+        .slice()
+        .reverse()
+        .find((i) => i < selected)
+    if (id === undefined) id = dir > 0 ? choices[0] : choices.at(-1)
+    if (id === undefined) return
+    if (id === selected) {
+      if (player.current) player.current.currentTime = 0
+      if (autoplay) play()
+      return
+    }
+    go(id, false, autoplay)
+  }
+  useEffect(() => {
+    if (library || matchMedia("(min-width: 801px)").matches) {
+      const node = queue.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)
+      node?.scrollIntoView({ block: "nearest" })
+    }
+  }, [selected, library])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (modal || e.metaKey || e.altKey || e.ctrlKey || e.repeat) return
+      if (
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return
+      if (e.code === "Space") toggle()
+      else if (/^[0-5]$/.test(e.key)) rate({ stars: Number(e.key) })
+      else if (e.key === "ArrowRight") step(1)
+      else if (e.key === "ArrowLeft") step(-1)
+      else if (e.key === "Tab") return
+      else if (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "b")
+        go(selected - (selected % 2) + Number(e.key.toLowerCase() === "b"), true, true)
+      else if (e.key.toLowerCase() === "r") setRepeat(!repeat)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener("keydown", key)
+    return () => window.removeEventListener("keydown", key)
+  })
+  function exportFile() {
+    const data = {
+      collection: storageKey,
+      savedAt: new Date().toISOString(),
+      tracks: tracks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        style: t.style,
+        bpm: t.bpm,
+        ...(ratings[t.id] || empty),
+      })),
+    }
+    const download = document.createElement("a")
+    download.href = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    )
+    download.download = "focusify-ratings.json"
+    download.click()
+    setTimeout(() => URL.revokeObjectURL(download.href), 5000)
+  }
+  const [incoming, askImport] = useState<Ratings | null>(null)
+  const [invalid, setInvalid] = useState("")
+  async function readFile(file: File) {
+    try {
+      if (file.size > 200000) throw Error()
+      const src = JSON.parse(await file.text())
+      if (src.collection !== storageKey || src.tracks.length !== tracks.length) throw Error()
+      const v = clean(Object.fromEntries(src.tracks.map((t: Recording) => [t.id, t])))
+      if (Object.keys(v).length !== tracks.length) throw Error()
+      askImport(v)
+      setInvalid("")
+    } catch {
+      askImport(null)
+      setInvalid("Choose a ratings JSON file exported from this collection.")
+    }
+  }
+  function close() {
+    setModal(null)
+    askImport(null)
+    setInvalid("")
+  }
+  const scale = Math.min(1, position / track.seconds)
+  return (
+    <>
+      {/* biome-ignore lint/a11y/useMediaCaption: These instrumental works have no speech or lyrics. */}
+      <audio
+        ref={player}
+        src={tracks[0].file}
+        preload="metadata"
+        loop={repeat}
+        onLoadedMetadata={(e) => {
+          if (pending.current?.id === selected) {
+            e.currentTarget.currentTime = pending.current.time
+            pending.current = null
+          }
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
+        onError={() => warn("Could not load this track. Keep the media folder beside index.html.")}
+        onEnded={() => {
+          if (choices.some((i) => i > selected)) step(1)
+          else setPlaying(false)
+        }}
+      />
+      <header>
+        <div className="logo">
+          <Brand />
+          <span>Listening room</span>
+        </div>
+        <div className="tools">
+          <div className="progress">
+            <div>
+              <i style={{ width: `${(total / 30) * 100}%` }} />
+            </div>
+            <span>{total} / 30 rated</span>
+          </div>
+          <button
+            type="button"
+            className="round shortcuts"
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts"
+            onClick={() => setModal("help")}
+          >
+            <Keyboard size={20} />
+          </button>
+          <button type="button" className="export" onClick={() => setModal("feedback")}>
+            <Download size={16} />
+            Ratings
+            <ChevronDown size={14} />
+          </button>
+        </div>
+      </header>
+      <main className={library ? "browse" : ""}>
+        <section className="player panel">
+          <div className="stage">
+            <Cover i={selected} big />
+            <div className="stagebar">
+              <span>{String(selected + 1).padStart(2, "0")} / 30</span>
+              <button
+                type="button"
+                title="Track credits"
+                aria-label="Track credits"
+                onClick={() => setModal("sources")}
+              >
+                <Info size={19} />
+              </button>
+            </div>
+          </div>
+          <div className="details">
+            <div className="title">
+              <div>
+                <div className="genre">
+                  {track.style} · {track.bpm} BPM
+                </div>
+                <h1>{track.title}</h1>
+              </div>
+              <button
+                type="button"
+                className="swap"
+                title="Switch arrangement at the same position"
+                onClick={() => go(selected ^ 1, true, true)}
+              >
+                <ArrowRightLeft size={16} />
+                Try {selected % 2 ? "A" : "B"}
+              </button>
+            </div>
+            <div className="wave">
+              {track.wave.map((v, i) => (
+                <i
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Each bar is a fixed time bin across all recordings.
+                  key={i}
+                  className={i / track.wave.length < scale ? "passed" : ""}
+                  style={{ height: `${Math.max(v, 9)}%` }}
+                />
+              ))}
+              <input
+                type="range"
+                min={0}
+                max={track.seconds}
+                step=".05"
+                value={position}
+                aria-label="Seek"
+                onChange={(e) => {
+                  if (player.current) player.current.currentTime = +e.target.value
+                  setPosition(+e.target.value)
+                }}
+              />
+            </div>
+            <div className="clock">
+              <span>{clock(position)}</span>
+              <span>{clock(track.seconds)}</span>
+            </div>
+            <div className="transport">
+              <button
+                type="button"
+                className="soft"
+                aria-pressed={repeat}
+                aria-label="Repeat preview"
+                title="Repeat preview"
+                onClick={() => setRepeat(!repeat)}
+              >
+                <Repeat1 size={21} />
+              </button>
+              <button
+                type="button"
+                aria-label="Previous preview"
+                disabled={!choices.length}
+                onClick={() => step(-1)}
+              >
+                <SkipBack fill="currentColor" size={24} />
+              </button>
+              <button
+                type="button"
+                className="play"
+                aria-label={playing ? "Pause" : "Play"}
+                onClick={toggle}
+              >
+                {playing ? (
+                  <Pause fill="currentColor" size={26} />
+                ) : (
+                  <Play fill="currentColor" size={26} />
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label="Next preview"
+                disabled={!choices.length}
+                onClick={() => step(1)}
+              >
+                <SkipForward fill="currentColor" size={24} />
+              </button>
+              <div className="volume">
+                <button
+                  type="button"
+                  className="soft"
+                  title={volume ? "Mute" : "Unmute"}
+                  aria-label={volume ? "Mute" : "Unmute"}
+                  onClick={() => {
+                    if (volume) last.current = volume
+                    setVolume(volume ? 0 : last.current)
+                  }}
+                >
+                  {volume ? <Volume2 size={20} /> : <VolumeX size={20} />}
+                </button>
+                <div>
+                  <input
+                    type="range"
+                    aria-label="Volume"
+                    min={0}
+                    max={1}
+                    step=".01"
+                    value={volume}
+                    onChange={(e) => setVolume(+e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+            {issue && <p role="alert">{issue}</p>}
+            <section className="feedback">
+              <div>
+                <div>
+                  <b>Your rating</b>
+                  <small>
+                    {!persist ? (
+                      "Export to save"
+                    ) : rating.stars || rating.note ? (
+                      <>
+                        <Check size={12} /> Saved locally
+                      </>
+                    ) : (
+                      "1 to 5 stars"
+                    )}
+                  </small>
+                </div>
+                <div className="stars">
+                  {[1, 2, 3, 4, 5].map((v) => (
+                    <button
+                      type="button"
+                      key={v}
+                      onMouseEnter={() => preview(v)}
+                      onMouseLeave={() => preview(0)}
+                      aria-label={`Rate ${v} ${v === 1 ? "star" : "stars"}`}
+                      aria-pressed={rating.stars === v}
+                      onClick={() => rate({ stars: v })}
+                    >
+                      <Star
+                        strokeWidth={1.65}
+                        size={28}
+                        className={v <= (hover || rating.stars) ? "lit" : ""}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                rows={2}
+                maxLength={700}
+                value={rating.note}
+                aria-label="Listening notes"
+                onChange={(e) => rate({ note: e.target.value })}
+                placeholder="What would you keep or change?"
+              />
+              <div className="under">
+                <button type="button" disabled={!rating.stars} onClick={() => rate({ stars: 0 })}>
+                  Clear rating
+                </button>
+                <button
+                  type="button"
+                  disabled={total === 30 || (total === 29 && !rating.stars)}
+                  onClick={() => {
+                    const i = tracks.findIndex((t, i) => i > selected && !ratings[t.id]?.stars)
+                    const next = i >= 0 ? i : tracks.findIndex((t) => !ratings[t.id]?.stars)
+                    if (next !== selected) go(next)
+                  }}
+                >
+                  {total === 30 ? "All rated" : "Next unrated"} <ChevronRight size={15} />
+                </button>
+              </div>
+            </section>
+          </div>
+          <button type="button" className="library" onClick={() => setLibrary(true)}>
+            <ListMusic size={18} />
+            Browse all previews
+          </button>
+        </section>
+        <section className="list panel">
+          <div className="listhead">
+            <div>
+              <button
+                type="button"
+                aria-label="Back to player"
+                className="back"
+                onClick={() => setLibrary(false)}
+              >
+                <ArrowLeft />
+              </button>
+              <h2>Previews</h2>
+              <span>15 styles</span>
+            </div>
+            <div className="search">
+              <Search size={16} />
+              <input
+                type="search"
+                aria-label="Search"
+                placeholder="Search"
+                value={search}
+                onChange={(e) => {
+                  find(e.target.value)
+                  queue.current?.scrollTo(0, 0)
+                }}
+              />
+            </div>
+          </div>
+          <nav>
+            {filters.map((label, i) => (
+              <button
+                type="button"
+                key={label}
+                aria-pressed={tab === i}
+                onClick={() => {
+                  setTab(i)
+                  queue.current?.scrollTo(0, 0)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="queue" ref={queue}>
+            {choices.map((i, n) => {
+              const t = tracks[i],
+                r = ratings[t.id],
+                current = selected === i
+              return (
+                <div key={t.id}>
+                  {t.style !== tracks[choices[n - 1]]?.style && <h3>{t.style}</h3>}
+                  <button
+                    type="button"
+                    className="track"
+                    data-index={i}
+                    aria-label={t.title}
+                    aria-current={current}
+                    onClick={() => {
+                      if (current && library) {
+                        setLibrary(false)
+                        return
+                      }
+                      go(i)
+                    }}
+                  >
+                    <Cover i={i} />
+                    <div className="text">
+                      <strong>{t.title}</strong>
+                      <small>
+                        {t.bpm} BPM · {clock(t.seconds)}
+                      </small>
+                    </div>
+                    {current && (
+                      <i className={playing ? "eq active" : "eq"}>
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </i>
+                    )}
+                    {r?.stars > 0 ? (
+                      <span className="score">
+                        <Star size={14} fill="currentColor" />
+                        {r.stars}
+                      </span>
+                    ) : (
+                      <span className="letter">{i % 2 ? "B" : "A"}</span>
+                    )}
+                  </button>
+                </div>
+              )
+            })}
+            {!choices.length && (
+              <div className="empty">
+                <Music2 />
+                <b>
+                  {search
+                    ? "No matches"
+                    : tab === 1
+                      ? "All previews rated"
+                      : tab === 3
+                        ? "Your 4 and 5 star picks will appear here"
+                        : "Rate a track to see it here"}
+                </b>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab(0)
+                    find("")
+                  }}
+                >
+                  Show all
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+      <dialog
+        ref={dialog}
+        onCancel={close}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") close()
+        }}
+        aria-label={
+          modal === "sources"
+            ? "Track details"
+            : modal === "help"
+              ? "Keyboard shortcuts"
+              : "Your ratings"
+        }
+        onClick={(e) => {
+          if (e.target === dialog.current) close()
+        }}
+      >
+        <div>
+          <button type="button" className="close round" onClick={close} aria-label="Close">
+            <X size={19} />
+          </button>
+          {modal === "sources" ? (
+            <>
+              <div className="genre">
+                {track.style} · {track.bpm} BPM
+              </div>
+              <h2>{track.title}</h2>
+              <p>{track.description}</p>
+              <h3>Music credits</h3>
+              <p>
+                Original arrangement for Focusify.
+                {track.credits.length
+                  ? " Includes material shared under CC0."
+                  : " All sounds synthesized for this piece."}
+              </p>
+              {track.credits.map((a) => (
+                <a key={a.link} target="_blank" rel="noreferrer" href={a.link}>
+                  {a.who} ↗
+                </a>
+              ))}
+            </>
+          ) : modal === "help" ? (
+            <>
+              <h2>Keyboard shortcuts</h2>
+              {[
+                ["Space", "Play or pause"],
+                ["← →", "Previous or next preview"],
+                ["A / B", "Compare at the same time"],
+                ["1 – 5", "Rate this track"],
+                ["0", "Clear rating"],
+                ["R", "Repeat preview"],
+              ].map(([key, label]) => (
+                <div className="hint" key={key}>
+                  <b>{label}</b>
+                  <kbd>{key}</kbd>
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <h2>Your ratings</h2>
+              <p>
+                {total} of 30 rated.{" "}
+                {persist
+                  ? "Ratings and notes are saved in this browser on this Mac."
+                  : "Browser storage is unavailable. Export your ratings before closing."}{" "}
+                Export a copy to keep your feedback or share it later.
+              </p>
+              <button type="button" className="export" onClick={exportFile}>
+                <Download size={17} />
+                Export ratings
+              </button>
+              <label className="import">
+                <Upload size={17} />
+                Import ratings
+                <input
+                  type="file"
+                  accept=".json"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    if (f) void readFile(f)
+                    e.target.value = ""
+                  }}
+                />
+              </label>
+              {invalid && <p role="alert">{invalid}</p>}
+              {incoming && (
+                <>
+                  <p>Replace your current feedback with this file’s ratings and notes?</p>
+                  <button
+                    type="button"
+                    className="export"
+                    onClick={() => {
+                      store(incoming)
+                      close()
+                    }}
+                  >
+                    Replace feedback
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </dialog>
+    </>
+  )
+}
+const root = document.getElementById("root")
+if (root) createRoot(root).render(<Room />)
