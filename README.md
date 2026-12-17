@@ -10,6 +10,7 @@ Focusify is an independent project inspired by [Brain.fm](https://www.brain.fm/)
 
 Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://github.com/nilswyler/focusify/releases) for builds. Open the disk image, drag **Focusify** to Applications and launch it. Early builds are ad-hoc signed and lack Apple notarization. macOS can block a downloaded copy. You can also [build locally](docs/Development.md).
 
+- **Settings → Playback → Headphone space** adds binaural room reflections. It starts on. Switch it off for standard stereo. The master level is higher in 0.1.4, so start with a lower volume when comparing.
 - **Start** offers Focus, Relax, Sleep and Meditate. Choose an activity to start its suggested instrument mix. Each track has its own generated artwork that stays with it in your library. The note button in the player changes style. Explore lets you filter all eight.
 - **Menu bar** opens the compact player from the headphones with three bars. Navigation stays along the bottom. Use the downward chevron to browse, the miniature player to return, and the diagonal arrows to open the full window. Use **Window → Mini player** if space is tight in the menu bar. Right-click the status icon for transport and Quit. Closing the windows keeps the session running.
 - **Repeat** loops the opening 512 bars of the composition. Enable it with the arrows to the left of Previous. The session timer keeps running, and a timed session still stops on schedule. Turn repeat off to keep the music evolving.

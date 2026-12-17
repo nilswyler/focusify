@@ -78,6 +78,11 @@ export function Settings({ s }: { s: State }) {
             ))}
           </select>
         </label>
+        <Toggle
+          name="Headphone space"
+          value={p.headphones}
+          set={(headphones) => change({ headphones })}
+        />
       </div>
       <h3>Desktop</h3>
       <div className="group">

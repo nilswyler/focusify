@@ -61,3 +61,21 @@ test("existing profiles keep their data and get instant skips, crossfade survive
   for (const invalid of [-1, 100, "2"])
     assert.ok(!command.safeParse({ prefs: { crossfadeSeconds: invalid } }).success)
 })
+
+test("headphone space migrates without resetting listening data and persists when disabled", () => {
+  const session = restore("")
+  const s = restore(
+    JSON.stringify({
+      ...session,
+      position: 320,
+      prefs: { ...session.prefs, volume: 0.4, headphones: undefined },
+    }),
+  )
+  assert.equal(s.prefs.headphones, true)
+  assert.equal(s.position, 320)
+  assert.equal(s.prefs.volume, 0.4)
+  apply(s, command.parse({ prefs: { headphones: false } }))
+  apply(s, command.parse({ prefs: { volume: 0.73 } }))
+  assert.equal(restore(JSON.stringify(s)).prefs.headphones, false)
+  assert.equal(command.safeParse({ prefs: { headphones: "on" } }).success, false)
+})

@@ -1,3 +1,4 @@
+import { Headphones } from "./headphones"
 import { genres, type Track } from "../shared/catalog"
 import type { Bank } from "./bank"
 import { bar, type Event, tempo } from "./score"
@@ -108,6 +109,7 @@ export class Engine {
   private frame: number
   private readonly framesPerBar: number
   private space: Space
+  readonly headphones: Headphones
   private trem: Tremolo
   private bandL: PresenceBand
   private bandR: PresenceBand
@@ -121,12 +123,14 @@ export class Engine {
     readonly rate: number,
     public pulse: Pulse,
     offset = 0,
+    headphones = true,
   ) {
     const beat = 60 / tempo(track),
       g = genres.indexOf(track.genre)
     this.framesPerBar = rate * beat * 4
     this.barIndex = Math.floor((offset * rate) / this.framesPerBar)
     this.frame = Math.round(this.barIndex * this.framesPerBar)
+    this.headphones = new Headphones(rate, headphones)
     this.space = new Space(rate, beat, [0.38, 0.51, 0.39, 0.24, 0.28, 0.18, 0.31, 0.43][g])
     const [low, high] =
       track.mode === "Focus" ? [200, 1000] : track.mode === "Sleep" ? [70, 500] : [120, 850]
@@ -134,7 +138,7 @@ export class Engine {
     this.bandR = new PresenceBand(rate, low, high)
     this.trem = new Tremolo(rate, pulse.hz, pulse.depth)
     this.warmth = 1 - Math.exp((-tau * (g === 5 ? 2600 : track.mode === "Sleep" ? 3100 : 8500)) / rate)
-    this.makeup = [0.94, 0.69, 0.75, 1.12, 1.22, 1.19, 0.86, 1.09][g]
+    this.makeup = 1.66 * [0.94, 0.69, 0.75, 1.12, 1.22, 1.19, 0.86, 1.09][g]
   }
   render(l: Float32Array, r: Float32Array) {
     let looped = false
@@ -168,8 +172,9 @@ export class Engine {
       this.lpL += this.warmth * (a - this.lpL)
       this.lpR += this.warmth * (b - this.lpR)
       this.space.push(this.lpL, this.lpR)
-      l[i] = 0.88 * Math.tanh(this.bandL.process(this.space.left, mod) * this.makeup)
-      r[i] = 0.88 * Math.tanh(this.bandR.process(this.space.right, mod) * this.makeup)
+      this.headphones.push(this.space.left, this.space.right)
+      l[i] = 0.88 * Math.tanh(this.bandL.process(this.headphones.left, mod) * this.makeup)
+      r[i] = 0.88 * Math.tanh(this.bandR.process(this.headphones.right, mod) * this.makeup)
     }
     return looped
   }

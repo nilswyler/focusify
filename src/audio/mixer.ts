@@ -11,6 +11,7 @@ export interface Mix {
   volume: number
   fade: number
   repeat?: boolean
+  headphones?: boolean
   crossfadeSeconds: number
 }
 export class Mixer {
@@ -35,14 +36,16 @@ export class Mixer {
       this.previous = this.gain > 0 && m.running ? this.current : undefined
       // A brief de-click at the splice keeps instant skips free of waveform jumps.
       this.crossStep = 1 / Math.round(this.sr * (m.crossfadeSeconds || 0.004))
-      this.current = new Engine(m.track, this.bank, this.sr, m.pulse, m.position)
+      this.current = new Engine(m.track, this.bank, this.sr, m.pulse, m.position, m.headphones)
       this.cross = this.previous ? 0 : 1
       this.key = m.key
     }
     if (this.current) {
+      this.current.headphones.enabled = m.headphones ?? true
       this.current.pulse = m.pulse
       this.current.repeat = Boolean(m.repeat)
     }
+    if (this.previous) this.previous.headphones.enabled = m.headphones ?? true
     const target = m.running ? m.volume : 0
     this.active = m.running
     if (target !== this.target) {

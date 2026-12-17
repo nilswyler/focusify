@@ -10,7 +10,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const launch = async () =>
   electron.launch({
     executablePath: process.env.FOCUSIFY_BIN,
-    args: process.env.FOCUSIFY_BIN ? [`--user-data-dir=${profile}`] : ["."],
+    args: [
+      ...(process.env.FOCUSIFY_BIN ? [`--user-data-dir=${profile}`] : ["."]),
+      ...(process.env.FOCUSIFY_TEST_NO_DUCK === "1" ? ["--mute-audio"] : []),
+    ],
     env: { ...process.env, FOCUSIFY_TEST_DIR: profile },
   })
 const app = await launch()
@@ -44,6 +47,9 @@ try {
   await page.mouse.move(4, 80)
   await shot(page, "full")
   await page.locator("nav").getByText("Settings").click()
+  const headphones = page.getByLabel("Headphone space")
+  assert.equal(await headphones.isChecked(), true)
+  await headphones.uncheck()
   const crossfade = page.getByLabel("Crossfade")
   assert.equal(await crossfade.inputValue(), "0")
   await crossfade.selectOption("2.8")
@@ -108,6 +114,9 @@ try {
   await pop.locator("nav").getByText("Settings").click()
   assert.equal(await pop.getByLabel("Crossfade").inputValue(), "2.8")
   await pop.getByLabel("Crossfade").selectOption("1")
+  const spatial = pop.getByLabel("Headphone space")
+  assert.equal(await spatial.isChecked(), false)
+  await spatial.check()
   await shot(pop, "compact-settings")
   await pop.getByText("Explore", { exact: true }).click()
   await shot(pop, "explore")
@@ -158,6 +167,8 @@ try {
   assert.match(seconds, /24:[345]/)
   await page.getByText("Settings", { exact: true }).click()
   assert.equal(await crossfade.inputValue(), "1")
+  assert.equal(await headphones.isChecked(), true)
+  await headphones.uncheck()
   await shot(page, "settings")
   await page.locator("nav").getByText("Library").click()
   await shot(page, "library")
@@ -176,6 +187,7 @@ const saved = JSON.parse(readFileSync(join(profile, "session.json")))
 assert.equal(saved.track.genre, "Piano")
 assert.equal(saved.favorites.length, 1)
 assert.equal(saved.prefs.crossfadeSeconds, 1)
+assert.equal(saved.prefs.headphones, false)
 const again = await launch()
 try {
   await wait(1300)

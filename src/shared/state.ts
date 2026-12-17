@@ -27,6 +27,7 @@ const preferences = z
   .object({
     volume: gain,
     crossfadeSeconds: crossfade,
+    headphones: z.boolean(),
     repeat: z.boolean().optional(),
     intervals: z.boolean().optional(),
     minutes: z.int().min(0).max(720),
@@ -55,7 +56,10 @@ export type Prefs = z.infer<typeof preferences>
 const history = z.array(track).max(100)
 export const disk = z.object({
   tuning: z.literal(2).optional(),
-  prefs: preferences.extend({ crossfadeSeconds: crossfade.default(0) }),
+  prefs: preferences.extend({
+    crossfadeSeconds: crossfade.default(0),
+    headphones: z.boolean().default(true),
+  }),
   track,
   recents: history,
   favorites: history,
@@ -82,6 +86,7 @@ export const initial = (): Saved => ({
   favorites: [],
   prefs: {
     volume: 0.52,
+    headphones: true,
     crossfadeSeconds: 0,
     repeat: false,
     minutes: 0,
