@@ -74,7 +74,11 @@ function popup() {
 }
 function configure() {
   if (state.prefs.duck.enabled && !monitor)
-    monitor = observe(join(__dirname, "../bin/activity"), state, publish)
+    monitor = observe(
+      app.isPackaged ? join(process.resourcesPath, "activity") : join(__dirname, "../bin/activity"),
+      state,
+      publish,
+    )
   if (!state.prefs.duck.enabled && monitor) {
     monitor()
     monitor = undefined
