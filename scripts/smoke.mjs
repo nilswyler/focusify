@@ -89,6 +89,15 @@ try {
       BrowserWindow.getAllWindows().map((w) => [w.getBounds(), w.isVisible()]),
     ),
   )
+  const cover = () => pop.locator(".hero canvas").evaluate((c) => c.toDataURL().slice(0, 16000))
+  const original = await cover()
+  await pop.getByLabel("Next", { exact: true }).click()
+  await wait(260)
+  assert.notEqual(original, await cover())
+  await shot(pop, "next")
+  await pop.getByLabel("Previous", { exact: true }).click()
+  await wait(260)
+  assert.equal(original, await cover())
   await pop.getByLabel("Next", { exact: true }).click()
   await pop.getByLabel("Browse", { exact: true }).click()
   await wait(320)
@@ -114,10 +123,12 @@ try {
   })
   await wait(2400)
 
-  const visible = await app.evaluate(
-    ({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length,
+  const visible = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => w.isVisible())
+      .map((w) => w.webContents.getURL()),
   )
-  assert.equal(visible, 0)
+  assert.deepEqual(visible, [])
   assert.equal(await pop.locator(".status").textContent(), "")
   await app.evaluate(({ app }) => app.getAppMetrics())
   await wait(4000)

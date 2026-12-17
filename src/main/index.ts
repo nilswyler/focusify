@@ -214,9 +214,7 @@ function start() {
     const url = new URL(request.url)
     if (
       url.host !== "app" ||
-      !/^\/(?:index\.html|scene[0-7]\.webp|chamber\.pcm|stream\.js|assets\/[\w.-]+\.(js|css|woff2))$/.test(
-        url.pathname,
-      )
+      !/^\/(?:index\.html|chamber\.pcm|stream\.js|assets\/[\w.-]+\.(js|css|woff2))$/.test(url.pathname)
     )
       return new Response(null, { status: 404 })
     return net.fetch(pathToFileURL(join(root, url.pathname)).href)

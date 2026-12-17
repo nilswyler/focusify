@@ -45,14 +45,13 @@ import "./style.css"
 import { activities, genres, levels, modes, title, type Mode, type Track } from "../shared/catalog"
 import { phase, clock, same, streak, type State } from "../shared/state"
 import { change, Choice, dispatch, Icon, Sheet } from "./controls"
+import { Artwork } from "./artwork"
 import { Brand, Headphones } from "./brand"
 import { Settings } from "./settings"
 const compact = location.hash === "#popup"
 const pages = ["Start", "Library", "Explore", "Settings"] as const
 type Page = (typeof pages)[number]
 const symbols = [Play, Library, Compass, Settings2]
-const art = (id: number) => ({ "--art": `url(/scene${id}.webp)` }) as CSSProperties
-const scene = (t: Track) => genres.indexOf(t.genre)
 function Transport({ s, mini = false }: { s: State; mini?: boolean }) {
   const playing = s.playing
   const favorite = s.favorites.some((x) => same(s.track, x))
@@ -194,7 +193,7 @@ function App({ s }: { s: State }) {
   function list(items: Track[]) {
     return items.map((x) => (
       <button type="button" key={JSON.stringify(x)} className="track" onClick={() => play(x)}>
-        <i style={art(scene(x))} />
+        <Artwork size="thumb" track={x} />
         <span>
           {title(x)}
           <small>
@@ -238,7 +237,6 @@ function App({ s }: { s: State }) {
   )
   const player = (
     <section className="player" data-playing={s.playing}>
-      <div className="sky" key={t.genre} style={art(scene(t))} />
       <div className="row top">
         {compact ? (
           <Icon label="Browse" click={() => expand(false)}>
@@ -269,7 +267,9 @@ function App({ s }: { s: State }) {
           )}
         </div>
       </div>
-      <div className="spacer" />
+      <div className="spacer">
+        <Artwork size="hero" track={t} />
+      </div>
       <div className="info">
         <div className="row">
           <div>
@@ -454,15 +454,18 @@ function App({ s }: { s: State }) {
                   )}
                   <div className="cards genres">
                     {genres.map(
-                      (genre, i) =>
+                      (genre) =>
                         genre.toLowerCase().includes(query.trim().toLowerCase()) && (
                           <button
                             type="button"
                             key={genre}
-                            style={art(i)}
                             className="card"
                             onClick={() => play({ ...t, genre, seed: (t.seed % 2000000000) + 1 })}
                           >
+                            <Artwork
+                              size="preview"
+                              track={{ ...t, genre, seed: (t.seed % 2000000000) + 1 }}
+                            />
                             <strong>{genre}</strong>
                             {genre === t.genre && <AudioLines size={17} />}
                           </button>
@@ -481,7 +484,7 @@ function App({ s }: { s: State }) {
       {compact && !expanded && (
         <div className="mini">
           <button type="button" className="track" onClick={() => expand(true)}>
-            <i style={art(scene(t))} />
+            <Artwork size="thumb" track={t} />
             <span>
               {title(t)}
               <small>{t.genre}</small>

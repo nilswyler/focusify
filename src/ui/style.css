@@ -364,14 +364,13 @@ nav button[aria-current] svg {
 .choice:hover {
   background: #ecf5ff;
 }
-.track i {
+.track .thumb {
   flex-shrink: 0;
   width: 49px;
   height: 49px;
   border-radius: 14px;
-  background: var(--art) center top / auto 120%;
 }
-.track span {
+.track span:not(.art) {
   min-width: 0;
   flex: 1;
   overflow: hidden;
@@ -397,7 +396,9 @@ nav button[aria-current] svg {
   margin-top: 16px;
 }
 .card {
-  background: var(--art) center / 100% 100%;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
   height: clamp(107px, 15vh, 180px);
   border-radius: 20px;
   align-items: flex-end;
@@ -425,16 +426,55 @@ nav button[aria-current] svg {
   overflow: hidden;
   box-shadow: inset 1px 0 #ecf0f5;
 }
-.sky {
-  position: absolute;
-  inset: 0 -2% auto;
-  height: 55%;
-  z-index: -1;
-  background: var(--art) center top / 100% 100%;
-  animation: drift 20s ease-in-out infinite alternate;
-  animation-play-state: paused;
+.art {
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  pointer-events: none;
+  --fade: linear-gradient(transparent 51%, #ffffff16 61%, white 98%);
+  background:
+    var(--fade), radial-gradient(ellipse at 30% 41%, #8be2ff52, transparent 55%),
+    linear-gradient(165deg, var(--sky), var(--glow) 60%, #b8ddff);
 }
-.player[data-playing="true"] .sky {
+.art:not(.thumb) {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.art canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.art.thumb {
+  --fade: linear-gradient(transparent, #ffffff40);
+  position: relative;
+}
+.thumb canvas {
+  width: 120%;
+  height: 95%;
+}
+.preview canvas {
+  height: 54%;
+  top: 5%;
+}
+.art.preview {
+  --fade: linear-gradient(transparent 38%, #ffffffad 72%, #fff);
+}
+.art.hero {
+  mask-image: linear-gradient(black 81%, transparent 99%);
+  inset: -64px calc(-1 * var(--gutter)) -49px;
+}
+.hero canvas {
+  top: 19%;
+  height: 61%;
+  width: 80%;
+  filter: drop-shadow(0 13px 15px #0049bd20);
+  z-index: 1;
+  animation: float 14s ease-in-out infinite alternate paused;
+}
+.player[data-playing="true"] .hero canvas {
   animation-play-state: running;
 }
 .top {
@@ -455,6 +495,8 @@ nav button[aria-current] svg {
 }
 .spacer {
   flex: 1;
+  position: relative;
+  z-index: -1;
 }
 .info {
   position: relative;
@@ -855,8 +897,13 @@ aside {
   min-width: 33px;
   height: 33px;
 }
-.compact .sky {
-  height: 50%;
+.compact .art.hero {
+  top: -68px;
+  bottom: -35px;
+}
+.compact .hero canvas {
+  top: 23%;
+  height: 56%;
 }
 .compact .info .transport {
   margin: 27px auto 15px;
@@ -914,7 +961,7 @@ aside {
   gap: 8px;
   padding: 4px 0;
 }
-.mini .track i {
+.mini .track .thumb {
   width: 36px;
   height: 36px;
   border-radius: 11px;
@@ -984,8 +1031,9 @@ aside {
   .wide {
     --base: 23px;
   }
-  .player .sky {
-    height: 50%;
+  .hero canvas {
+    top: 20%;
+    height: 59%;
   }
   .details {
     margin-top: 10px;
@@ -1004,9 +1052,16 @@ aside {
     font-size: 24px;
   }
 }
+@media (max-height: 620px) {
+  .compact .hero canvas {
+    top: 29%;
+    height: 49%;
+  }
+}
 @media (max-height: 565px) {
-  .compact .player .sky {
-    height: 44%;
+  .compact .hero canvas {
+    top: 32%;
+    height: 45%;
   }
   .compact .info .transport {
     margin: 26px auto 8px;
@@ -1027,12 +1082,12 @@ aside {
     transform: translateY(6px);
   }
 }
-@keyframes drift {
+@keyframes float {
   from {
-    transform: translateX(-1.5%);
+    transform: translateY(-1%) rotate(-2deg);
   }
   to {
-    transform: translateX(1.5%);
+    transform: translateY(1.5%) rotate(2deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
