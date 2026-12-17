@@ -1,0 +1,203 @@
+import { z } from "zod"
+import { activities, genres, modes, type Track } from "./catalog"
+const mode = z.enum(modes)
+const track = z
+  .object({
+    mode,
+    genre: z.enum(genres),
+    activity: z.string().max(48),
+    seed: z.int().min(1).max(2147483647),
+  })
+  .refine((t) => activities[t.mode].includes(t.activity))
+const pulse = z.object({
+  hz: z.number().min(0.25).max(24),
+  amount: z.int().min(0).max(3),
+  depth: z.number().min(0.01).max(0.3),
+})
+const sec = z.int().min(0).max(30000)
+const gain = z.number().min(0).max(1)
+const chord = z
+  .string()
+  .regex(
+    /^(?:(?:CommandOrControl|Alt|Shift|Control|Command)\+){1,4}(?:[A-Z0-9]|Space|Left|Right|Up|Down|F(?:[1-9]|1[0-9]))$|^$/,
+  )
+const preferences = z
+  .object({
+    volume: gain,
+    minutes: z.int().min(0).max(720),
+    login: z.boolean(),
+    dock: z.boolean(),
+    timer: z.boolean(),
+    streak: z.boolean(),
+    duck: z
+      .object({
+        enabled: z.boolean(),
+        volume: gain,
+        out: sec,
+        in: sec,
+        delay: sec,
+        min: sec,
+        pause: z.boolean(),
+        exclude: z.string().max(1200),
+      })
+      .strict(),
+    keys: z.object({ toggle: chord, next: chord, previous: chord, show: chord }).strict(),
+    sound: z.object({ Focus: pulse, Relax: pulse, Sleep: pulse, Meditate: pulse }),
+  })
+  .strict()
+export type Prefs = z.infer<typeof preferences>
+const history = z.array(track).max(100)
+export const disk = z.object({
+  prefs: preferences,
+  track,
+  recents: history,
+  favorites: history,
+  elapsed: z.int().nonnegative(),
+  position: z.int().nonnegative(),
+  days: z.array(z.string().max(10)).max(370),
+})
+export type Saved = z.infer<typeof disk>
+export type Runtime = {
+  playing: boolean
+  ducked: boolean
+  detector: "off" | "active" | "unavailable"
+  warning: string
+  completed: boolean
+}
+export type State = Saved & Runtime
+export const initial = (): Saved => ({
+  track: { mode: "Focus", activity: "Deep Work", genre: "Ambient electronic", seed: 704 },
+  elapsed: 0,
+  position: 0,
+  days: [],
+  recents: [],
+  favorites: [],
+  prefs: {
+    volume: 0.52,
+    minutes: 0,
+    login: false,
+    dock: true,
+    timer: false,
+    streak: true,
+    duck: {
+      enabled: true,
+      volume: 0.1,
+      out: 300,
+      in: 800,
+      delay: 2000,
+      min: 1000,
+      pause: false,
+      exclude: "",
+    },
+    keys: {
+      toggle: "CommandOrControl+Alt+Space",
+      next: "CommandOrControl+Alt+Right",
+      previous: "CommandOrControl+Alt+Left",
+      show: "",
+    },
+    sound: {
+      Focus: { hz: 9, amount: 2, depth: 0.2 },
+      Relax: { hz: 3, amount: 1, depth: 0.14 },
+      Sleep: { hz: 0.75, amount: 0, depth: 0.09 },
+      Meditate: { hz: 1.5, amount: 1, depth: 0.12 },
+    },
+  },
+})
+export function restore(json: string): State {
+  let saved = initial()
+  try {
+    saved = disk.parse(JSON.parse(json))
+  } catch {
+    /* first launch or malformed file */
+  }
+  return { ...saved, playing: false, ducked: false, detector: "off", warning: "", completed: false }
+}
+export const command = z.union([
+  z.enum([
+    "toggle",
+    "play",
+    "pause",
+    "previous",
+    "next",
+    "show",
+    "settings",
+    "quit",
+    "favorite",
+    "reset",
+    "popup",
+  ]),
+  z.object({ track }),
+  z.object({ prefs: preferences.partial() }),
+])
+export type Command = z.infer<typeof command>
+export const same = (a: Track, b: Track) =>
+  a.seed === b.seed && a.mode === b.mode && a.genre === b.genre && a.activity === b.activity
+function remember(list: Track[], t: Track) {
+  return [t, ...list.filter((x) => !same(x, t))].slice(0, 100)
+}
+export function apply(s: State, c: Command) {
+  if (typeof c === "object" && "prefs" in c) {
+    if (c.prefs.minutes !== undefined && c.prefs.minutes !== s.prefs.minutes) {
+      s.elapsed = 0
+      s.completed = false
+    }
+    s.prefs = { ...s.prefs, ...c.prefs }
+  } else if (typeof c === "object" || c === "previous" || c === "next") {
+    const fresh = typeof c === "object"
+    s.track = fresh
+      ? c.track
+      : { ...s.track, seed: ((s.track.seed - 1 + (c === "next" ? 1 : 2147483646)) % 2147483647) + 1 }
+    s.position = 0
+    if (fresh) {
+      s.elapsed = 0
+      s.playing = true
+    }
+  } else if (c === "favorite") {
+    s.favorites = s.favorites.some((t) => same(t, s.track))
+      ? s.favorites.filter((t) => !same(t, s.track))
+      : remember(s.favorites, s.track)
+  } else if (c === "toggle" || c === "play" || c === "pause") {
+    s.playing = c === "toggle" ? !s.playing : c === "play"
+  } else if (c === "reset") {
+    s.elapsed = 0
+    s.completed = false
+  }
+  if (s.playing) {
+    if (s.completed) {
+      s.elapsed = 0
+      s.completed = false
+    }
+    s.recents = remember(s.recents, s.track)
+  }
+}
+export function day(now = new Date()) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].join("-")
+}
+export function streak(days: string[]) {
+  const date = new Date()
+  if (!days.includes(day(date))) date.setDate(date.getDate() - 1)
+  let n = 0
+  while (days.includes(day(date))) {
+    n++
+    date.setDate(date.getDate() - 1)
+  }
+  return n
+}
+export function tick(s: State) {
+  if (!s.playing || (s.ducked && s.prefs.duck.pause)) return
+  s.position++
+  s.elapsed++
+  if (!s.days.includes(day())) s.days = [day(), ...s.days.slice(0, 369)]
+  if (s.prefs.minutes && s.elapsed >= s.prefs.minutes * 60) {
+    s.playing = false
+    s.completed = true
+  }
+}
+export function clock(s: State) {
+  const seconds = s.prefs.minutes ? Math.max(0, s.prefs.minutes * 60 - s.elapsed) : s.elapsed
+  return [Math.floor(seconds / 60), String(seconds % 60).padStart(2, "0")].join(":")
+}
+export function sound(s: State) {
+  const { hz, amount, depth } = s.prefs.sound[s.track.mode]
+  return { hz, depth: depth * [0, 0.3, 0.6, 1][amount] }
+}
