@@ -50,7 +50,7 @@ for (const path of [
     "lucide-react",
     "@fontsource-variable/outfit",
     "zod",
-  ].map((n) => "node_modules/" + n + "/LICENSE"),
+  ].map((n) => `node_modules/${n}/LICENSE`),
 ]) {
   cpSync(path, join(notices, path.replaceAll("/", "-")))
 }

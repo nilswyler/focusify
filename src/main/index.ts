@@ -45,14 +45,15 @@ function save() {
     state.warning = "Could not save to Application Support."
   }
 }
-function publish(persist = false) {
+function publish(persist = false, clockOnly = false) {
   if (persist && !saving)
     saving = setTimeout(() => {
       save()
       saving = undefined
     }, 350)
   for (const w of [main, pop, audio])
-    if (w && !w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send("state", state)
+    if (w && !w.isDestroyed() && !w.webContents.isDestroyed() && (!clockOnly || w.isVisible()))
+      w.webContents.send("state", state)
   const text = state.prefs.timer ? (state.prefs.minutes ? "" : "∞ ") + clock(state) : ""
   if (tray && tray.getTitle() !== text) tray.setTitle(text, { fontType: "monospacedDigit" })
 }
@@ -67,7 +68,13 @@ function popup() {
     pop.hide()
     return
   }
-  const anchor = tray.getBounds()
+  const rect = tray.getBounds()
+  const cursor = screen.getCursorScreenPoint()
+  const anchor =
+    rect.width > 0 && rect.height > 0 && (rect.x !== 0 || rect.y !== 0)
+      ? rect
+      : { ...cursor, width: 1, height: 1 }
+  if (isTest) console.log("Placement", rect, anchor)
   pop.setBounds(placement(anchor, screen.getDisplayMatching(anchor).workArea))
   pop.show()
   pop.focus()
@@ -100,6 +107,11 @@ function act(c: Command) {
   if (c === "settings") return openMain(true)
   if (c === "popup") return popup()
   if (c === "quit") return app.quit()
+  if (c === "dismiss") {
+    state.warning = ""
+    publish()
+    return
+  }
   const last = state.prefs
   apply(state, c)
   if (typeof c === "object" && "prefs" in c) {
@@ -150,6 +162,7 @@ function windowFor(role: "main" | "popup" | "audio") {
   })
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
   w.webContents.on("will-navigate", (event) => event.preventDefault())
+  w.on("show", () => w.webContents.send("state", state))
   w.on("close", (e) => {
     if (!quitting) {
       e.preventDefault()
@@ -216,7 +229,7 @@ function start() {
     if (!trusted(e) || e.sender !== audio.webContents) return
     if (value === "tick") {
       tick(state)
-      publish(state.elapsed % 10 === 0 || state.completed)
+      publish(state.elapsed % 10 === 0 || state.completed, !state.completed)
     }
     if (value === "error") {
       state.playing = false

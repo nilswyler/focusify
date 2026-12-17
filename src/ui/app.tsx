@@ -212,7 +212,14 @@ function App({ s }: { s: State }) {
       <div className="info">
         <div className="row">
           <div>
-            <button type="button" className="activity" onClick={() => show("Activity")}>
+            <button
+              type="button"
+              className="activity"
+              onClick={() => {
+                select(t.mode)
+                show("Activity")
+              }}
+            >
               {t.mode} · {t.activity}
               <ChevronDown size={15} />
             </button>
@@ -456,7 +463,7 @@ function App({ s }: { s: State }) {
       {s.warning && (
         <aside>
           {s.warning}
-          <Icon label="Dismiss warning" click={() => dispatch({ prefs: { keys: p.keys } })}>
+          <Icon label="Dismiss warning" click={() => dispatch("dismiss")}>
             <X size={15} />
           </Icon>
         </aside>

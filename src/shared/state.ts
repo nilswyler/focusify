@@ -125,6 +125,7 @@ export const command = z.union([
     "favorite",
     "reset",
     "popup",
+    "dismiss",
   ]),
   z.object({ track }),
   z.object({ prefs: preferences.partial() }),
