@@ -30,7 +30,9 @@ import { startMenu } from "./menu"
 import { placement } from "./geometry"
 
 const root = join(__dirname, "../web")
-const isTest = !app.isPackaged && Boolean(process.env.FOCUSIFY_TEST_DIR)
+const isTest =
+  Boolean(process.env.FOCUSIFY_TEST_DIR) &&
+  (!app.isPackaged || app.commandLine.getSwitchValue("user-data-dir") === process.env.FOCUSIFY_TEST_DIR)
 if (isTest) app.setPath("userData", String(process.env.FOCUSIFY_TEST_DIR))
 // Keep the original profile on case-sensitive volumes when the display name changes.
 else if (!app.commandLine.hasSwitch("user-data-dir"))
@@ -251,7 +253,7 @@ function start() {
   pop = windowFor("popup")
   audio = windowFor("audio")
   const menuFile = app.isPackaged
-    ? join(process.resourcesPath, "focusify-menu")
+    ? join(process.resourcesPath, "../Helpers/Focusify Menu.app/Contents/MacOS/FocusifyMenu")
     : join(__dirname, "../bin/focusify-menu")
   function connectMenu() {
     if (quitting) return
@@ -264,7 +266,7 @@ function start() {
     })
     publish()
   }
-  connectMenu()
+  if (!isTest) connectMenu()
   if (!state.prefs.dock) app.dock?.hide()
   if (!process.argv.includes("--background") && !app.getLoginItemSettings().wasOpenedAtLogin)
     main.once("ready-to-show", () => openMain())

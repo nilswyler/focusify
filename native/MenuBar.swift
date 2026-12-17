@@ -15,7 +15,8 @@ final class MenuBar: NSObject {
         super.init()
         item.autosaveName = "focusify"
         guard let button = item.button else { exit(1) }
-        let path = Bundle.main.executableURL!.deletingLastPathComponent()
+        let path = Bundle.main.url(forResource: "markTemplate@2x", withExtension: "png")
+            ?? Bundle.main.executableURL!.deletingLastPathComponent()
             .appendingPathComponent("markTemplate@2x.png")
         let icon = NSImage(contentsOf: path) ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "Focusify")
         icon?.size = NSSize(width: 18, height: 18)

@@ -65,17 +65,20 @@ const [result] = await packager({
   appBundleId: "org.focusify.desktop",
   appCategoryType: "public.app-category.music",
   extendInfo: { LSMinimumSystemVersion: "14.2.0" },
-  extraResource: [
-    resolve("dist/bin/activity"),
-    resolve("dist/bin/focusify-menu"),
-    resolve("dist/bin/markTemplate@2x.png"),
-    notices,
-  ],
+  extraResource: [resolve("dist/bin/activity"), notices],
   asar: true,
   prune: false,
   osxSign: false,
 })
 const bundle = join(result, `${productName}.app`)
+// Keep a single Launch Services identity across installs and upgrades.
+const menu = join(bundle, "Contents/Helpers/Focusify Menu.app/Contents")
+mkdirSync(join(menu, "MacOS"), { recursive: true })
+mkdirSync(join(menu, "Resources"), { recursive: true })
+cpSync("native/MenuInfo.plist", join(menu, "Info.plist"))
+cpSync("dist/bin/focusify-menu", join(menu, "MacOS/FocusifyMenu"))
+cpSync("dist/bin/markTemplate@2x.png", join(menu, "Resources/markTemplate@2x.png"))
+cpSync(icon, join(menu, "Resources/AppIcon.icns"))
 // Packager unpacks the matching Electron archive even before the first dev launch.
 cpSync(
   join(result, "LICENSES.chromium.html"),
@@ -83,21 +86,25 @@ cpSync(
 )
 run("codesign", "--force", "--deep", "--sign", "-", bundle)
 run("codesign", "--verify", "--strict", "--deep", bundle)
-run("ditto", bundle, join(dmg, `${productName}.app`))
-symlinkSync("/Applications", join(dmg, "Applications"))
 const path = resolve(`release/focusify-${version}-arm64.dmg`)
-run(
-  "hdiutil",
-  "create",
-  "-ov",
-  "-format",
-  "UDZO",
-  "-fs",
-  "HFS+",
-  "-volname",
-  productName,
-  "-srcfolder",
-  dmg,
-  path,
-)
-run("hdiutil", "verify", path)
+try {
+  run("ditto", bundle, join(dmg, `${productName}.app`))
+  symlinkSync("/Applications", join(dmg, "Applications"))
+  run(
+    "hdiutil",
+    "create",
+    "-ov",
+    "-format",
+    "UDZO",
+    "-fs",
+    "HFS+",
+    "-volname",
+    productName,
+    "-srcfolder",
+    dmg,
+    path,
+  )
+  run("hdiutil", "verify", path)
+} finally {
+  rmSync(dmg, { recursive: true, force: true })
+}
