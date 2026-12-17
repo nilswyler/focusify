@@ -52,7 +52,7 @@ export async function start() {
     if (key !== id) {
       media.metadata = new MediaMetadata({
         title: title(s.track),
-        artist: "Focusify",
+        artist: "focusify",
         album: s.track.genre,
       })
       key = id

@@ -196,7 +196,7 @@ function App({ s }: { s: State }) {
             <AudioLines size={16} /> {s.playing ? "Now playing" : "Session"}
           </span>
         )}
-        {compact && <strong>Focusify</strong>}
+        {compact && <strong>focusify</strong>}
         <div className="row">
           {compact && (
             <Icon label="Full window" click={() => dispatch("show")}>
@@ -320,7 +320,7 @@ function App({ s }: { s: State }) {
       {!compact && (
         <header>
           <strong>
-            <AudioLines /> Focusify
+            <AudioLines /> focusify
           </strong>
           {nav}
           <div className="counter">

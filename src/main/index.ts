@@ -233,7 +233,7 @@ function start() {
     }
     if (value === "error") {
       state.playing = false
-      state.warning = "Audio unavailable. Restart Focusify."
+      state.warning = "Audio unavailable. Restart focusify."
       publish()
     }
   })
@@ -242,7 +242,7 @@ function start() {
     .resize({ width: 18, height: 18 })
   icon.setTemplateImage(true)
   tray = new Tray(icon)
-  tray.setToolTip("Focusify")
+  tray.setToolTip("focusify")
   tray.on("click", popup)
   tray.on("right-click", () =>
     tray.popUpContextMenu(
@@ -250,7 +250,7 @@ function start() {
         { label: state.playing ? "Pause" : "Play", click: () => act("toggle") },
         { label: "Next composition", click: () => act("next") },
         { type: "separator" },
-        { label: "Open Focusify", click: () => openMain() },
+        { label: "Open focusify", click: () => openMain() },
         { label: "Settings…", click: () => openMain(true) },
         { role: "quit" },
       ]),
@@ -265,7 +265,7 @@ function start() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: "Focusify",
+        label: "focusify",
         submenu: [
           { role: "about" },
           { label: "Settings…", accelerator: "Cmd+,", click: () => openMain(true) },
@@ -285,7 +285,7 @@ function start() {
       {
         label: "Window",
         submenu: [
-          { label: "Open Focusify", click: () => openMain() },
+          { label: "Open focusify", click: () => openMain() },
           { role: "minimize" },
           { role: "close" },
         ],

@@ -71,12 +71,12 @@ const [result] = await packager({
   prune: false,
   osxSign: false,
 })
-const bundle = join(result, "Focusify.app")
+const bundle = join(result, "focusify.app")
 run("codesign", "--force", "--deep", "--sign", "-", bundle)
 run("codesign", "--verify", "--strict", "--deep", bundle)
-run("ditto", bundle, join(dmg, "Focusify.app"))
+run("ditto", bundle, join(dmg, "focusify.app"))
 symlinkSync("/Applications", join(dmg, "Applications"))
-const path = resolve(`release/Focusify-${version}-arm64.dmg`)
+const path = resolve(`release/focusify-${version}-arm64.dmg`)
 run(
   "hdiutil",
   "create",
@@ -86,7 +86,7 @@ run(
   "-fs",
   "HFS+",
   "-volname",
-  "Focusify",
+  "focusify",
   "-srcfolder",
   dmg,
   path,
