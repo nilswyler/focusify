@@ -46,6 +46,6 @@ Use **Settings → Global shortcuts** to reassign or clear a shortcut. Keyboard 
 
 Preferences and listening history live in `~/Library/Application Support/focusify/session.json`. To reset, quit the app and move this file aside. The program uses no server or online music service.
 
-[Development and testing](docs/Development.md) · [Audio design](docs/Audio.md) · [Sound credits](ASSETS.md) · [MIT license](LICENSE)
+[Development and testing](docs/Development.md) · [Listening room and music discovery](tools/listening/README.md) · [Audio design](docs/Audio.md) · [Sound credits](ASSETS.md) · [MIT license](LICENSE)
 
 The artwork is original. The studio instrument recordings are from VSCO Community Edition. The interface uses Nunito and Lucide icons. Bundled third-party license texts are in the app’s Contents/Resources/Notices directory.
