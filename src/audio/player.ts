@@ -1,0 +1,80 @@
+import { title } from "../shared/catalog"
+import { sound, type State } from "../shared/state"
+import type { Mix } from "./mixer"
+const bridge = window.focusify
+export async function start() {
+  const ctx = new AudioContext({ latencyHint: "playback", sampleRate: 44100 })
+  await ctx.audioWorklet.addModule("./stream.js")
+  const bytes = await (await fetch("./chamber.pcm")).arrayBuffer()
+  const node = new AudioWorkletNode(ctx, "stream", { numberOfInputs: 0, outputChannelCount: [2] })
+  node.onprocessorerror = () => bridge.report("error")
+  let active = false,
+    ducked = false,
+    key = "",
+    timer = 0,
+    latest = ""
+  const resume = () => {
+    if (active && ctx.state !== "running") ctx.resume().catch(() => bridge.report("error"))
+  }
+  bridge.wake(resume)
+  navigator.mediaDevices?.addEventListener("devicechange", resume)
+  ctx.onstatechange = resume
+  const media = navigator.mediaSession
+  for (const [event, action] of [
+    ["play", "play"],
+    ["pause", "pause"],
+    ["nexttrack", "next"],
+    ["previoustrack", "previous"],
+  ] as const) {
+    try {
+      media.setActionHandler(event, () => bridge.command(action))
+    } catch {
+      /* unsupported system command */
+    }
+  }
+  function update(s: State) {
+    const d = s.prefs.duck,
+      paused = s.ducked && d.pause
+    const running = s.playing && !paused
+    const id = JSON.stringify(s.track)
+    const mix: Mix = {
+      track: s.track,
+      key: id,
+      position: s.position,
+      running,
+      pulse: sound(s),
+      volume: s.prefs.volume * (s.ducked ? d.volume : 1),
+      fade: ducked !== s.ducked ? (s.ducked ? d.out : d.in) : running ? 65 : 160,
+    }
+    const version = JSON.stringify({ ...mix, position: 0, fade: 0 })
+    if (latest === version) return
+    latest = version
+    if (key !== id) {
+      media.metadata = new MediaMetadata({
+        title: title(s.track),
+        artist: "Focusify",
+        album: s.track.genre,
+      })
+      key = id
+    }
+    media.playbackState = running ? "playing" : "paused"
+    active = running
+    ducked = s.ducked
+    clearTimeout(timer)
+    node.port.postMessage(mix)
+    if (active) resume()
+    else
+      timer = window.setTimeout(() => {
+        if (!active) void ctx.suspend()
+      }, mix.fade + 120)
+  }
+  node.port.onmessage = ({ data }) => {
+    if (data === "ready") {
+      bridge.report("ready")
+      bridge.watch(update)
+    }
+    if (data === "tick") bridge.report("tick")
+  }
+  node.connect(ctx.destination)
+  node.port.postMessage(bytes, [bytes])
+}

@@ -9,3 +9,10 @@ await build({
   outExtension: { ".js": ".cjs" },
   external: ["electron"],
 })
+await build({
+  entryPoints: ["src/audio/processor.ts"],
+  outfile: "dist/web/stream.js",
+  bundle: true,
+  format: "esm",
+  target: "es2022",
+})
