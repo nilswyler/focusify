@@ -1,7 +1,7 @@
 // Build a plain offline HTML file beside the rendered media. Do not copy
 // private research indexes, working files or ratings into the player.
 import { createHash } from "node:crypto"
-import { readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { build } from "esbuild"
 import assert from "node:assert/strict"
@@ -78,7 +78,7 @@ function recordingPlaylist() {
     assert.equal(Boolean(t.stereo), Boolean(rows[0].stereo))
     if (t.stereo) {
       assert.equal(t.variant, rows[0].variant)
-      assert.ok(t.variant === undefined || t.variant === "width")
+      assert.ok(t.variant === undefined || t.variant === "width" || t.variant === "motion")
       assert.equal(t.stereo.file, `stereo/${t.id}.mp3`)
       assert.equal(
         createHash("sha256")
@@ -111,6 +111,7 @@ function recordingPlaylist() {
 const recordings = process.argv.includes("--recordings")
 const playlist = recordings ? recordingPlaylist() : studyPlaylist()
 const comparison = Boolean(playlist[0].stereo)
+const motion = comparison && playlist[0].variant === "motion"
 const { outputFiles } = await build({
   entryPoints: ["tools/listening/room.tsx"],
   bundle: true,
@@ -130,12 +131,27 @@ const licenses = ["react", "react-dom", "scheduler", "lucide-react", "@fontsourc
   .map((n) => `${n}\n${readFileSync(`node_modules/${n}/LICENSE`, "utf8")}`)
   .join("\n\n")
 const css = readFileSync("tools/listening/room.css", "utf8")
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:; font-src data:; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:${motion ? " blob:" : ""}; font-src data:; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>Listening room · Focusify</title>
 <style>@font-face{font-family:Nunito;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:200 1000;font-display:swap}${css}</style>
-</head><body><div id="root"></div><script>${script}</script></body></html>`
-writeFileSync(join(folder, "index.html"), html)
+</head><body><div id="root"></div>`
+const index = join(folder, "index.html")
+writeFileSync(index, head)
+if (motion) {
+  // Limit this self-contained format to small comparison sets. Append one mix at a time.
+  for (const t of playlist) {
+    for (const { file, sha256 } of [t, t.stereo]) {
+      const bytes = readFileSync(join(folder, file))
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), sha256)
+      appendFileSync(
+        index,
+        `<script type="audio/mpeg" id="${file}">${bytes.toString("base64")}</script>`,
+      )
+    }
+  }
+}
+appendFileSync(index, `<script>${script}</script></body></html>`)
 writeFileSync(
   join(folder, "LICENSES.txt"),
   readFileSync("LICENSE", "utf8") +
@@ -146,7 +162,7 @@ writeFileSync(
 )
 writeFileSync(
   join(folder, "CREDITS.txt"),
-  (comparison && playlist[0].variant === "width"
+  (motion || (comparison && playlist[0].variant === "width")
     ? "Independent Focusify stereo edits of the CC0 sources listed below.\n\n"
     : comparison
       ? "Independent Focusify edits of the CC0 sources listed below.\nBinaural responses by Bill Gardner and Keith Martin, MIT Media Lab (1994). https://sound.media.mit.edu/resources/KEMAR.html\n\n"

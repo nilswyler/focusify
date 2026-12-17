@@ -152,6 +152,16 @@ class RecordingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_ratings(export, recordings)
 
+        for variant in (None, "width", "motion"):
+            recordings["a"].update(stereo={}, variant=variant)
+            for key in ("headphones", "width", "motion"):
+                export["collection"] = f"focusify.{key}.1"
+                if (variant or "headphones") == key:
+                    self.assertEqual(read_ratings(export, recordings)[0][0], 4)
+                else:
+                    with self.assertRaises(ValueError):
+                        read_ratings(export, recordings)
+
     def test_allowlist(self):
         import recordings
 

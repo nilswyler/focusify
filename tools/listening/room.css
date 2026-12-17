@@ -1020,3 +1020,67 @@ h1.longtitle {
 .stagebar .ab button[aria-pressed="false"]:hover {
   background: #ffffff1a;
 }
+
+.pulse-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--quiet);
+  gap: 8px;
+  font-size: 15px;
+}
+.pulse-row small {
+  display: block;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  font-weight: 650;
+}
+.pulse-row fieldset {
+  border: none;
+  margin: 0;
+  display: flex;
+  background: var(--mist);
+  border-radius: 28px;
+  padding: 3px;
+}
+.pulse-row button {
+  padding: 8px clamp(8px, 0.84vw, 13px);
+  border-radius: 24px;
+  color: #465672;
+  font-size: 14px;
+}
+.pulse-row button:hover {
+  color: var(--blue);
+}
+.pulse-row button[aria-pressed="true"] {
+  color: var(--blue);
+  background: white;
+  box-shadow: 0 2px 6px #12316c18;
+}
+@media (max-height: 790px) {
+  .pulse-row {
+    padding: 7px 0;
+  }
+  .player:has(.pulse-row) .stage {
+    min-height: 86px;
+  }
+  .player:has(.pulse-row) .details {
+    padding-bottom: 11px;
+  }
+}
+@media (max-width: 940px) {
+  .pulse-row button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .pulse-row {
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px) {
+  .pulse-row button {
+    padding-inline: 5px;
+  }
+}

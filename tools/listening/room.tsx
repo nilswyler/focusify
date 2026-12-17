@@ -25,7 +25,9 @@ import {
 } from "lucide-react"
 import { Brand } from "../../src/ui/brand"
 import { Artwork } from "../../src/ui/artwork"
-import type { Track } from "../../src/shared/catalog"
+import { levels, type Track } from "../../src/shared/catalog"
+import { connectPulse, focusPulse } from "./pulse"
+import { localAudio } from "./local-audio"
 type Recording = {
   id: string
   title: string
@@ -38,7 +40,7 @@ type Recording = {
   kind?: "Music" | "Nature"
   file: string
   stereo?: { file: string }
-  variant?: "width"
+  variant?: "width" | "motion"
   seconds: number
   wave: number[]
   credits: { link: string; who: string }[]
@@ -48,15 +50,19 @@ const tracks = PLAYLIST
 const recordings = Boolean(tracks[0]?.artist)
 const comparison = Boolean(tracks[0]?.stereo)
 const widthTest = comparison && tracks[0].variant === "width"
-const alternate = widthTest ? "Wider" : "Headphones"
+const motion = comparison && tracks[0].variant === "motion"
+const initialSource = localAudio(tracks[0].file)
+const alternate = motion ? "Motion" : widthTest ? "Wider" : "Headphones"
 const noun = recordings ? "track" : "preview"
-const storageKey = widthTest
-  ? "focusify.width.1"
-  : comparison
-    ? "focusify.headphones.1"
-    : recordings
-      ? "focusify.recordings.1"
-      : "focusify.listening.1"
+const storageKey = motion
+  ? "focusify.motion.1"
+  : widthTest
+    ? "focusify.width.1"
+    : comparison
+      ? "focusify.headphones.1"
+      : recordings
+        ? "focusify.recordings.1"
+        : "focusify.listening.1"
 const styles = [...new Set(tracks.map((t) => t.style))]
 const moods = [...new Set(tracks.flatMap((t) => t.moods ?? []))].sort()
 function matchesActivity(t: Recording, mode: string) {
@@ -122,6 +128,13 @@ function Room() {
   const [ratings, setRatings] = useState<Ratings>(initial.data)
   const [persist, setPersist] = useState(initial.writable)
   const [alternateMix, setAlternateMix] = useState(true)
+  const [amount, setAmount] = useState(3)
+  const pulse = focusPulse(amount)
+  const graph = useRef<{ ctx: AudioContext; level: (n: number) => void } | null>(null)
+  function changeLevel(level: number) {
+    graph.current?.level(level)
+    setAmount(level)
+  }
   const [selected, select] = useState(0)
   const [tour, setTour] = useState<number[]>([])
   const touring = tour.length > 0
@@ -200,7 +213,30 @@ function Room() {
   }, [volume])
   const play = () => {
     warn("")
-    player.current?.play().catch((e) => {
+    const a = player.current
+    if (!a) return
+    if (motion) {
+      try {
+        if (!graph.current) {
+          const ctx = new AudioContext({ sampleRate: 44100, latencyHint: "playback" })
+          const input = ctx.createGain()
+          // Keep the same 1 dB of peak headroom for every level and both mixes.
+          input.gain.value = 10 ** (-1 / 20)
+          const level = connectPulse(input, amount)
+          ctx.createMediaElementSource(a).connect(input)
+          graph.current = { ctx, level }
+        }
+        const { ctx } = graph.current
+        ctx.resume().catch(() => {
+          a.pause()
+          warn("Audio is suspended. Press Play to retry.")
+        })
+      } catch {
+        warn("Live modulation needs Web Audio. Open this file in a recent version of Chrome.")
+        return
+      }
+    }
+    a.play().catch((e) => {
       if (e.name !== "AbortError")
         warn("Playback failed. Check that the media folder is beside the player.")
     })
@@ -211,7 +247,7 @@ function Room() {
     const resume = !a.paused
     pending.current = { time: pending.current?.time ?? a.currentTime, id: selected }
     a.pause()
-    a.src = enabled ? track.file : track.stereo.file
+    a.src = localAudio(enabled ? track.file : track.stereo.file)
     setAlternateMix(enabled)
     if (resume) play()
   }
@@ -238,7 +274,7 @@ function Room() {
     }
     pending.current = { time, id: i }
     a.pause()
-    a.src = (!alternateMix && tracks[i].stereo?.file) || tracks[i].file
+    a.src = localAudio((!alternateMix && tracks[i].stereo?.file) || tracks[i].file)
     select(i)
     setPosition(time)
     preview(0)
@@ -315,6 +351,7 @@ function Room() {
         compare(e.key.toLowerCase() === "b")
       else if (!recordings && (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "b"))
         go(selected - (selected % 2) + Number(e.key.toLowerCase() === "b"), true, true)
+      else if (motion && e.key.toLowerCase() === "m") changeLevel((amount + 1) % levels.length)
       else if (e.key.toLowerCase() === "r") toggleRepeat()
       else return
       e.preventDefault()
@@ -342,13 +379,15 @@ function Room() {
     download.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     )
-    download.download = widthTest
-      ? "focusify-width-ratings.json"
-      : comparison
-        ? "focusify-headphone-ratings.json"
-        : recordings
-          ? "focusify-recording-ratings.json"
-          : "focusify-ratings.json"
+    download.download = motion
+      ? "focusify-motion-ratings.json"
+      : widthTest
+        ? "focusify-width-ratings.json"
+        : comparison
+          ? "focusify-headphone-ratings.json"
+          : recordings
+            ? "focusify-recording-ratings.json"
+            : "focusify-ratings.json"
     download.click()
     setTimeout(() => URL.revokeObjectURL(download.href), 5000)
   }
@@ -379,7 +418,8 @@ function Room() {
       {/* biome-ignore lint/a11y/useMediaCaption: These instrumental works have no speech or lyrics. */}
       <audio
         ref={player}
-        src={tracks[0].file}
+        src={initialSource}
+        data-file={(!alternateMix && track.stereo?.file) || track.file}
         preload="metadata"
         loop={repeat}
         onLoadedMetadata={(e) => {
@@ -389,7 +429,11 @@ function Room() {
           }
         }}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPause={(event) => {
+          setPlaying(false)
+          // A/B switches can enqueue a pause immediately followed by play.
+          if (event.currentTarget.paused) void graph.current?.ctx.suspend()
+        }}
         onTimeUpdate={(e) => {
           const a = e.currentTarget
           setPosition(a.currentTime)
@@ -409,13 +453,15 @@ function Room() {
         <div className="logo">
           <Brand />
           <span>
-            {widthTest
-              ? "Stereo sessions"
-              : comparison
-                ? "Headphone sessions"
-                : recordings
-                  ? "Recordings"
-                  : "Listening room"}
+            {motion
+              ? "Stereo motion"
+              : widthTest
+                ? "Stereo sessions"
+                : comparison
+                  ? "Headphone sessions"
+                  : recordings
+                    ? "Recordings"
+                    : "Listening room"}
           </span>
         </div>
         <div className="tools">
@@ -610,6 +656,29 @@ function Room() {
                 </div>
               </div>
             </div>
+            {motion && (
+              <div className="pulse-row">
+                <div>
+                  <b>Modulation</b>
+                  <small>
+                    {pulse.hz} Hz · {Math.round(100 * pulse.depth)}%
+                  </small>
+                </div>
+                <fieldset aria-label="Modulation">
+                  {levels.map((label, i) => (
+                    <button
+                      type="button"
+                      key={label}
+                      aria-pressed={amount === i}
+                      title={`${Math.round(100 * focusPulse(i).depth)}% depth`}
+                      onClick={() => changeLevel(i)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </fieldset>
+              </div>
+            )}
             {issue && <p role="alert">{issue}</p>}
             <section className="feedback">
               <div>
@@ -654,11 +723,13 @@ function Room() {
                 aria-label="Listening notes"
                 onChange={(e) => rate({ note: e.target.value })}
                 placeholder={
-                  widthTest
-                    ? "Which mix has the right amount of separation?"
-                    : comparison
-                      ? "How do the depth, volume and pace feel?"
-                      : "What would you keep or change?"
+                  motion
+                    ? "How do the movement and pulse feel?"
+                    : widthTest
+                      ? "Which mix has the right amount of separation?"
+                      : comparison
+                        ? "How do the depth, volume and pace feel?"
+                        : "What would you keep or change?"
                 }
               />
               <div className="under">
@@ -734,8 +805,17 @@ function Room() {
           </div>
           {comparison && (
             <p className="listen-tip">
-              Switch between <b>Stereo</b> and <b>{alternate}</b> at the same point in each track. Both
-              mixes are matched for loudness.
+              {motion ? (
+                <>
+                  Press <b>A</b> for the original stereo or <b>B</b> for moving parts. Use <b>M</b> to
+                  cycle through the four modulation levels as you listen.
+                </>
+              ) : (
+                <>
+                  Switch between <b>Stereo</b> and <b>{alternate}</b> at the same point in each track.
+                  Both mixes are matched for loudness.
+                </>
+              )}
             </p>
           )}
           {recordings && !comparison && (
@@ -920,13 +1000,15 @@ function Room() {
               <p>{track.description}</p>
               <h3>Music credits</h3>
               <p>
-                {widthTest
-                  ? "Focusify stereo edit of a CC0 recording · 128 kbps MP3."
-                  : comparison
-                    ? "Focusify edit of a CC0 recording · 128 kbps MP3. KEMAR measurements by Bill Gardner and Keith Martin, MIT Media Lab (1994)."
-                    : recordings
-                      ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
-                      : "Original arrangement for Focusify."}
+                {motion
+                  ? "Focusify edit of a CC0 recording · 128 kbps MP3. Motion uses independent synth parts and pans groups of sounds from the stereo mix."
+                  : widthTest
+                    ? "Focusify stereo edit of a CC0 recording · 128 kbps MP3."
+                    : comparison
+                      ? "Focusify edit of a CC0 recording · 128 kbps MP3. KEMAR measurements by Bill Gardner and Keith Martin, MIT Media Lab (1994)."
+                      : recordings
+                        ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
+                        : "Original arrangement for Focusify."}
                 {!recordings &&
                   (track.credits.length
                     ? " Includes material shared under CC0."
@@ -949,6 +1031,7 @@ function Room() {
                   : recordings
                     ? []
                     : [["A / B", "Compare at the same time"]]),
+                ...(motion ? [["M", "Cycle modulation"]] : []),
                 ["1 – 5", "Rate this track"],
                 ["0", "Clear rating"],
                 ["R", `Repeat ${noun}`],

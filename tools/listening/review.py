@@ -34,11 +34,10 @@ def read_ratings(data, previews):
         else "focusify.listening.1"
     )
     if previews and all("stereo" in t for t in previews.values()):
-        collection = (
-            "focusify.width.1"
-            if all(t.get("variant") == "width" for t in previews.values())
-            else "focusify.headphones.1"
-        )
+        variants = {t.get("variant") for t in previews.values()}
+        if len(variants) != 1 or not variants <= {None, "width", "motion"}:
+            raise ValueError("Unexpected mix variants")
+        collection = f"focusify.{variants.pop() or 'headphones'}.1"
     if not isinstance(data, dict) or data.get("collection") != collection:
         raise ValueError("Expected a listening room ratings export")
     items = data.get("tracks")

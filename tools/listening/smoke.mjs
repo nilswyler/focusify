@@ -10,6 +10,7 @@ const work = resolve(process.argv[2] || ".listening")
 const library = process.argv.includes("--recordings")
   ? JSON.parse(await readFile(join(work, "catalog.json"), "utf8"))
   : null
+const motion = library?.[0]?.variant === "motion"
 const screenshot = async (name) => {
   if (!process.env.ROOM_SCREENSHOTS) return
   await mkdir(join(work, "qa"), { recursive: true })
@@ -45,7 +46,7 @@ async function playing(i, at = 0, stereo = false) {
     ({ file, at }) => {
       const a = document.querySelector("audio")
       return (
-        a.currentSrc.endsWith(file) &&
+        (a.currentSrc.endsWith(file) || (a.currentSrc.startsWith("blob:") && a.dataset.file === file)) &&
         a.readyState >= 2 &&
         !a.paused &&
         a.duration > 0 &&
@@ -65,6 +66,21 @@ async function playing(i, at = 0, stereo = false) {
 }
 try {
   await checkPulse(page)
+  if (motion)
+    await page.addInitScript(() => {
+      const createSource = AudioContext.prototype.createMediaElementSource
+      AudioContext.prototype.createMediaElementSource = function (element) {
+        const source = createSource.call(this, element)
+        const analyser = this.createAnalyser()
+        source.connect(analyser)
+        window.hasSignal = () => {
+          const data = new Float32Array(analyser.fftSize)
+          analyser.getFloatTimeDomainData(data)
+          return data.some((value) => Math.abs(value) > 0.002)
+        }
+        return source
+      }
+    })
   await page.goto(pathToFileURL(join(work, "index.html")).href)
   if (library) await checkLibrary(library)
   else await checkStudy()
@@ -82,7 +98,7 @@ async function checkLibrary(rows) {
   await screenshot("desktop")
   const by = (name) => page.getByLabel(name, { exact: true })
   if (rows[0].stereo) {
-    const alternate = rows[0].variant === "width" ? "Wider" : "Headphones"
+    const alternate = motion ? "Motion" : rows[0].variant === "width" ? "Wider" : "Headphones"
     await expect(button(alternate)).toHaveAttribute("aria-pressed", "true")
     await button("Stereo").click()
     await expect(audio).toHaveJSProperty("paused", true)
@@ -133,6 +149,26 @@ async function checkLibrary(rows) {
   }
   await button("Midpoint").click()
   await playing(1, rows[0].seconds / 2 - 0.3)
+  if (motion) {
+    await page.waitForFunction(() => window.hasSignal?.())
+    const before = await audio.evaluate((a) => [a.currentSrc, a.currentTime])
+    for (const [level, depth] of [
+      ["Off", 0],
+      ["Low", 12],
+      ["Medium", 24],
+      ["High", 36],
+    ]) {
+      if (level === "Off") await page.keyboard.press("m")
+      else await button(level).click()
+      await expect(button(level)).toHaveAttribute("aria-pressed", "true")
+      await expect(page.locator(".pulse-row small")).toHaveText(`16 Hz · ${depth}%`)
+      await expect(audio).toHaveJSProperty("paused", false)
+      await page.waitForFunction(() => window.hasSignal())
+    }
+    const after = await audio.evaluate((a) => [a.currentSrc, a.currentTime])
+    assert.equal(after[0], before[0])
+    assert.ok(after[1] > before[1] && after[1] < before[1] + 4)
+  }
   await page.keyboard.press("Space")
   await expect(audio).toHaveJSProperty("paused", true)
   await button("Rate 4 stars").click()
@@ -148,11 +184,13 @@ async function checkLibrary(rows) {
   const saved = JSON.parse(await readFile(file, "utf8"))
   assert.equal(
     saved.collection,
-    rows[0].variant === "width"
-      ? "focusify.width.1"
-      : rows[0].stereo
-        ? "focusify.headphones.1"
-        : "focusify.recordings.1",
+    motion
+      ? "focusify.motion.1"
+      : rows[0].variant === "width"
+        ? "focusify.width.1"
+        : rows[0].stereo
+          ? "focusify.headphones.1"
+          : "focusify.recordings.1",
   )
   assert.equal(saved.tracks[0].artist, rows[0].artist)
   assert.equal(saved.tracks[0].stars, 4)
@@ -169,6 +207,7 @@ async function checkLibrary(rows) {
   await expect(page.getByRole("dialog")).toContainText(rows[0].artist)
   await page.keyboard.press("Escape")
   await page.setViewportSize({ width: 1100, height: 700 })
+  if (motion) await screenshot("compact")
   for (const [i, t] of rows.entries()) {
     await queue.nth(i).click()
     await playing(i + 1)
@@ -176,11 +215,16 @@ async function checkLibrary(rows) {
       await button("Midpoint").click()
       const at = t.seconds / 2
       await playing(i + 1, at - 0.25)
+      const start = await audio.evaluate((a) => a.currentSrc)
       await button("Stereo").click()
       await playing(i + 1, at - 0.25, true)
+      assert.notEqual(await audio.evaluate((a) => a.currentSrc), start)
+      if (motion) await page.waitForFunction(() => window.hasSignal())
       await page.keyboard.press("b")
       await playing(i + 1, at - 0.25)
       assert((await audio.evaluate((a) => a.currentTime)) < at + 3)
+      assert.equal(await audio.evaluate((a) => a.currentSrc), start)
+      if (motion) await page.waitForFunction(() => window.hasSignal())
     }
     await expect(title).toHaveText(t.title)
     assert(Math.abs((await audio.evaluate((a) => a.duration)) - t.seconds) < 0.25)
@@ -285,6 +329,7 @@ async function checkStudy() {
   await playing(2)
   await button("Pause").click()
   await page.setViewportSize({ width: 1100, height: 700 })
+  if (motion) await screenshot("compact")
   await expect(button("Next unrated")).toBeInViewport({ ratio: 1 })
   await screenshot("small")
   for (let idx = 0; idx < 30; idx++) {

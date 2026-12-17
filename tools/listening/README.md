@@ -131,3 +131,14 @@ The command counts decoded frames and fails for mixes outside the inclusive dura
 The optional comparison player switches mixes at the current position. Press **A** for the original stereo and **B** for slightly wider instrument placement. Width tests keep their ratings separate from earlier headphone tests. Use the exported ratings file with the same collection when running `review.py`.
 
 For a comparison, use a separate recording directory. Each catalog entry sets `variant` to `"width"`, references the wider MP3 as its main file and includes a `stereo` object with `file` set to `stereo/<id>.mp3`, plus `sha256`, `seconds`, and `measurements` containing `lufs` and `truePeak`. The player builder checks both hashes, a duration difference below 50 ms, and loudness within 0.25 LU. Use the same arrangement, start point and mastering chain in both versions. Check the decoded output of each encoder and include source credits. The normal build, smoke test and pack commands with `--recordings` handle comparisons.
+
+## Audition stereo movement and modulation
+
+Use the comparison layout above with `variant` set to `"motion"`. Put the original stereo mix in `stereo/` and the moving mix in `media/`. Give upper voices separate pan curves and keep the low end stable. Leave modulation out of both renders. Compare placement with modulation off first.
+
+The player embeds the verified MP3s so that Chrome can process them offline with Web Audio. Opening an ordinary local media URL through a Web Audio source can yield silence. Use small batches because embedding increases HTML size. Keep the credits and license files with the player. Ratings for motion tests use their own collection.
+
+- **A** selects the original mix. **B** switches to Motion at the same time.
+- **M** cycles Off, Low, Medium and High. Both mixes start with the same High preset. Switching the amount keeps the playhead and oscillator running.
+- The app and the player share the 16 Hz Focus preset and 200–1000 Hz band. The depth control goes from 0 to 36% in steps of 12%. The preview uses the decoded master and 1 dB of gain reduction across all settings. Check peak headroom for new masters before auditioning them. The preview omits the app's final synthesizer saturation stage.
+- The browser smoke test compares both channels against the desktop filter at 44.1 and 48 kHz, then verifies the local media signal, live controls, A/B position and rating export.
