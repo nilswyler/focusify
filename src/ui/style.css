@@ -470,19 +470,6 @@ h1 {
   margin: 2px 0 0;
   text-wrap: balance;
 }
-.info > .row:first-child > .icon {
-  margin-top: 27px;
-  width: 44px;
-  height: 44px;
-  background: #eff4fa;
-}
-.info > .row:first-child > .icon svg {
-  width: 22px;
-}
-.info > .row:first-child > .icon:hover {
-  color: var(--blue);
-  background: #e2edff;
-}
 .details {
   margin: clamp(12px, 2.4vh, 36px) 0 0;
 }
@@ -540,7 +527,7 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(20px, 3.7vw, 60px);
+  gap: clamp(10px, 2vw, 35px);
   margin: clamp(27px, 5vh, 54px) auto clamp(19px, 3.2vh, 40px);
 }
 .transport .icon {
@@ -865,7 +852,28 @@ aside {
   height: 53%;
 }
 .compact .transport {
-  gap: 34px;
+  gap: 15px;
+}
+.info .transport .icon:first-child,
+.info .transport .icon:last-child {
+  color: var(--muted);
+  width: 38px;
+}
+.info .transport .icon:first-child {
+  margin-right: auto;
+}
+.info .transport .icon:last-child {
+  margin-left: auto;
+}
+.info .transport .icon:first-child svg,
+.info .transport .icon:last-child svg {
+  width: 21px;
+  height: 21px;
+}
+.info .transport .icon[aria-pressed="true"],
+.info .transport .icon.selected {
+  background: #ebf3ff;
+  color: var(--blue);
 }
 .compact .mini {
   display: flex;

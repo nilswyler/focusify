@@ -10,9 +10,11 @@ export interface Mix {
   running: boolean
   volume: number
   fade: number
+  repeat?: boolean
   crossfadeSeconds: number
 }
 export class Mixer {
+  looped = false
   private key = ""
   private current?: Engine
   private previous?: Engine
@@ -37,7 +39,10 @@ export class Mixer {
       this.cross = this.previous ? 0 : 1
       this.key = m.key
     }
-    if (this.current) this.current.pulse = m.pulse
+    if (this.current) {
+      this.current.pulse = m.pulse
+      this.current.repeat = Boolean(m.repeat)
+    }
     const target = m.running ? m.volume : 0
     this.active = m.running
     if (target !== this.target) {
@@ -47,7 +52,7 @@ export class Mixer {
   }
   process(l: Float32Array, r: Float32Array) {
     if (!this.current || (!this.active && this.gain === 0)) return false
-    this.current.render(l, r)
+    this.looped = this.current.render(l, r)
     if (this.previous) {
       if (l.length !== this.left.length) {
         this.left = new Float32Array(l.length)

@@ -233,6 +233,7 @@ function start() {
   })
   ipcMain.on("audio", (e, value) => {
     if (!trusted(e) || e.sender !== audio.webContents) return
+    if (value === "loop" && state.prefs.repeat) state.position = 0
     if (value === "tick") {
       const before = phase(state)
       tick(state)

@@ -103,6 +103,7 @@ class Note {
 export class Engine {
   private voices: Note[] = []
   private next: Event[] = []
+  repeat = false
   private barIndex: number
   private frame: number
   private readonly framesPerBar: number
@@ -130,8 +131,16 @@ export class Engine {
     this.makeup = [0.94, 0.69, 0.75, 1.12, 1.22, 1.19, 0.86, 1.09][g]
   }
   render(l: Float32Array, r: Float32Array) {
+    let looped = false
     for (let i = 0; i < l.length; i++, this.frame++) {
       if (this.frame >= Math.round(this.barIndex * this.framesPerBar)) {
+        // Wrap only the score clock. Notes and room tails can ring across the seam.
+        if (this.repeat && this.barIndex > 0 && this.barIndex % 512 === 0) {
+          for (const event of this.next) event.start -= this.frame
+          this.frame = 0
+          this.barIndex = 0
+          looped = true
+        }
         const events = bar(this.track, this.barIndex++)
         for (const e of events) e.start = this.frame + Math.round(e.start * this.rate)
         this.next.push(...events)
@@ -158,5 +167,6 @@ export class Engine {
       l[i] = 0.88 * Math.tanh(this.space.left * this.makeup)
       r[i] = 0.88 * Math.tanh(this.space.right * this.makeup)
     }
+    return looped
   }
 }

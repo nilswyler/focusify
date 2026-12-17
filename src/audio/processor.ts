@@ -20,6 +20,7 @@ class Stream extends AudioWorkletProcessor {
   process(_: unknown, outputs: Float32Array[][]) {
     const [l, r] = outputs[0]
     if (this.mixer?.process(l, r)) {
+      if (this.mixer.looped) this.port.postMessage("loop")
       this.frames += l.length
       if (this.frames >= sampleRate) {
         this.frames -= sampleRate

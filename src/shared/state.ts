@@ -27,6 +27,7 @@ const preferences = z
   .object({
     volume: gain,
     crossfadeSeconds: crossfade,
+    repeat: z.boolean().optional(),
     intervals: z.boolean().optional(),
     minutes: z.int().min(0).max(720),
     login: z.boolean(),
@@ -79,6 +80,7 @@ export const initial = (): Saved => ({
   prefs: {
     volume: 0.52,
     crossfadeSeconds: 0,
+    repeat: false,
     minutes: 0,
     intervals: false,
     login: false,

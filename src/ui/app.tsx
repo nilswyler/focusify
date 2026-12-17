@@ -29,6 +29,8 @@ import {
   Music2,
   Pause,
   Play,
+  Repeat,
+  Repeat1,
   Settings2,
   SkipBack,
   SkipForward,
@@ -53,8 +55,21 @@ const art = (id: number) => ({ "--art": `url(/scene${id}.webp)` }) as CSSPropert
 const scene = (t: Track) => genres.indexOf(t.genre)
 function Transport({ s, mini = false }: { s: State; mini?: boolean }) {
   const playing = s.playing
+  const favorite = s.favorites.some((x) => same(s.track, x))
   return (
     <div className="transport">
+      {!mini && (
+        <button
+          className="icon repeat"
+          type="button"
+          aria-label="Repeat track"
+          aria-pressed={Boolean(s.prefs.repeat)}
+          title={s.prefs.repeat ? "Repeat on · Turn off" : "Repeat this composition"}
+          onClick={() => change({ repeat: !s.prefs.repeat })}
+        >
+          {s.prefs.repeat ? <Repeat1 /> : <Repeat />}
+        </button>
+      )}
       {!mini && (
         <Icon label="Previous" click={() => dispatch("previous")}>
           <SkipBack fill="currentColor" />
@@ -71,6 +86,15 @@ function Transport({ s, mini = false }: { s: State; mini?: boolean }) {
       {!mini && (
         <Icon label="Next" click={() => dispatch("next")}>
           <SkipForward fill="currentColor" />
+        </Icon>
+      )}
+      {!mini && (
+        <Icon
+          label={favorite ? "Remove favorite" : "Add favorite"}
+          active={favorite}
+          click={() => dispatch("favorite")}
+        >
+          <Heart fill={favorite ? "currentColor" : "none"} />
         </Icon>
       )}
     </div>
@@ -145,7 +169,6 @@ function App({ s }: { s: State }) {
     p = s.prefs,
     sound = p.sound[t.mode],
     time = p.minutes
-  const favorite = s.favorites.some((x) => same(t, x))
   function go(where: Page) {
     search("")
     setPage(where)
@@ -268,13 +291,6 @@ function App({ s }: { s: State }) {
             </button>
             <h1>{title(t)}</h1>
           </div>
-          <Icon
-            label={favorite ? "Remove favorite" : "Add favorite"}
-            active={favorite}
-            click={() => dispatch("favorite")}
-          >
-            <Heart fill={favorite ? "currentColor" : "none"} />
-          </Icon>
         </div>
         <div className="row details">
           <button type="button" onClick={() => show("Musical style")}>
