@@ -1,4 +1,5 @@
 import { _electron as electron } from "playwright"
+import { expect } from "@playwright/test"
 import { mkdtempSync, readFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -49,7 +50,8 @@ try {
   await page.locator("nav").getByText("Settings").click()
   const headphones = page.getByLabel("Headphone space")
   assert.equal(await headphones.isChecked(), true)
-  await headphones.uncheck()
+  await headphones.click()
+  await expect(headphones).not.toBeChecked()
   const crossfade = page.getByLabel("Crossfade")
   assert.equal(await crossfade.inputValue(), "0")
   await crossfade.selectOption("2.8")
@@ -116,7 +118,8 @@ try {
   await pop.getByLabel("Crossfade").selectOption("1")
   const spatial = pop.getByLabel("Headphone space")
   assert.equal(await spatial.isChecked(), false)
-  await spatial.check()
+  await spatial.click()
+  await expect(spatial).toBeChecked()
   await shot(pop, "compact-settings")
   await pop.getByText("Explore", { exact: true }).click()
   await shot(pop, "explore")
@@ -168,7 +171,8 @@ try {
   await page.getByText("Settings", { exact: true }).click()
   assert.equal(await crossfade.inputValue(), "1")
   assert.equal(await headphones.isChecked(), true)
-  await headphones.uncheck()
+  await headphones.click()
+  await expect(headphones).not.toBeChecked()
   await shot(page, "settings")
   await page.locator("nav").getByText("Library").click()
   await shot(page, "library")
