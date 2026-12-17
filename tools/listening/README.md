@@ -115,3 +115,13 @@ node tools/listening/smoke.mjs "$OUT" --recordings
 ```
 
 The archive contains the player, indexed media, credits, licenses, an M3U8 playlist and two searchable catalogs. The SQLite tables `tracks`, `activities` and `moods` join on `id`. The JSON catalog also contains waveform bins and measured levels. The packer verifies hashes and only includes listed files. Unpack the archive before opening the player.
+
+## Review a full-length mix
+
+Use **15 to 30 minutes per finished track**. Short audition clips serve as references for the sound. Listen to the complete arrangement for changes in rhythm, harmony and density. Keep a recognizable pulse or texture throughout, vary individual parts gradually and avoid sudden breaks, harsh clashes and obvious restarts. Keep one-star rejections out of the selection. Leave unrated recordings undecided.
+
+```sh
+"$PY" tools/listening/continuity.py --require-length "$ROOT/mix.mp3"
+```
+
+The command counts decoded frames and fails for mixes outside the inclusive duration range. Omit `--require-length` to compare a source and an edit. The analysis compares adjacent four-second windows at one-second intervals, skipping the first and last 16 seconds to allow for fades. It reports changes in level and in the share of energy across eight frequency bands. A value of 1 for band share means a complete redistribution. Use the timestamps to audition the largest shifts. Small changes alone cannot establish that a track develops musically or that its harmonies sound pleasant.

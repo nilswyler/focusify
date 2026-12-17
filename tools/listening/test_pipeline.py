@@ -267,3 +267,48 @@ class RecordingTests(unittest.TestCase):
             audio.write_bytes(b"other")
             with self.assertRaises(ValueError):
                 pack.pack(root, root / "other.zip", True)
+
+
+class ContinuityTests(unittest.TestCase):
+    def test_mix_length_is_inclusive(self):
+        from continuity import in_range
+
+        for seconds in [900, 1500, 1800]:
+            self.assertTrue(in_range(seconds))
+        for seconds in [899.999, 1800.001]:
+            self.assertFalse(in_range(seconds))
+
+    def test_level_and_texture_are_independent(self):
+        from continuity import changes
+
+        power = np.zeros((100, 8))
+        power[:, 2] = 1
+        power[50:, 2] = 4
+        report = changes(power)
+        self.assertAlmostEqual(report["levelChangeDb"]["largest"], 6.0206, places=3)
+        self.assertEqual(report["levelChangeDb"]["cueSeconds"], 50)
+        self.assertEqual(report["bandShareChange"]["largest"], 0)
+
+        power[50:, 2] = 0
+        power[50:, 4] = 1
+        report = changes(power)
+        self.assertEqual(report["levelChangeDb"]["largest"], 0)
+        self.assertEqual(report["bandShareChange"]["largest"], 1)
+        self.assertEqual(report["bandShareChange"]["cueSeconds"], 50)
+
+    def test_gradual_changes_and_fades(self):
+        from continuity import changes
+
+        power = np.linspace(1, 4, 120)[:, None]
+        power[:10] = power[-10:] = 0
+        self.assertLess(changes(power)["levelChangeDb"]["largest"], 0.5)
+        with self.assertRaises(ValueError):
+            changes(np.zeros((120, 8)))
+
+    def test_stereo_does_not_cancel(self):
+        from continuity import RATE, bands
+
+        x = np.sin(2 * np.pi * 200 * np.arange(RATE) / RATE)
+        levels = bands(np.column_stack([x, -x]))
+        self.assertEqual(levels.shape, (1, 8))
+        self.assertEqual(levels.argmax(), 2)
