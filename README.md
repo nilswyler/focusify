@@ -16,7 +16,7 @@ Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://gi
 - **Track changes** are instant by default. Choose **Settings → Playback → Crossfade** to blend compositions for 0.5–8 seconds.
 - **Timer** shows elapsed time with ∞ or time left in a timed session. Choose a preset, enter 1–720 minutes or try four 25-minute intervals separated by three 5-minute breaks. A soft chime marks the transitions and the music continues during breaks. Selecting a new duration or starting an activity resets the timer. Skipping compositions keeps it running.
 - **Library** remembers the last 100 distinct compositions and up to 100 favorites. A heart saves the musical seed, activity and style. Reopening the app restores the session paused, near the last bar.
-- **Modulation** adds an adjustable pulse to selected instruments. Compare Off, Low, Medium and High. Each listening mode remembers its own level, rate and maximum depth. These controls change the sound. No cognitive or medical outcome has been established for focusify.
+- **Modulation** adds an adjustable pulse to a range of frequencies in the mix. Focus starts at 16 Hz. Sleep uses a slow 0.5 Hz pulse when enabled. Compare Off, Low, Medium and High. Each listening mode remembers its own level, rate and maximum depth. These controls change the sound. No cognitive or medical outcome has been established for focusify.
 
 ### When another app plays sound
 

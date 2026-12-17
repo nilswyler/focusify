@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { modes, type Mode } from "../shared/catalog"
-import { crossfades, type Prefs, type State } from "../shared/state"
+import { levels, modes, type Mode } from "../shared/catalog"
+import { modulation, crossfades, type Prefs, type State } from "../shared/state"
 import { change, dispatch } from "./controls"
 function Toggle({ value, name, set }: { value: boolean; name: string; set: (b: boolean) => void }) {
   return (
@@ -159,11 +159,15 @@ export function Settings({ s }: { s: State }) {
           name="Maximum depth (%)"
           min={1}
           value={Math.round(pulse.depth * 100)}
-          max={30}
+          max={60}
           set={(x) => sound({ depth: x / 100 })}
         />
       </div>
-      <p>A gentle pulse in the instruments. Choose Off in the player to hear the untreated mix.</p>
+      <p>
+        {mode} · {levels[pulse.amount]} · {Number((100 * modulation(pulse).depth).toFixed(1))}% depth at{" "}
+        {pulse.hz} Hz. High uses the full depth, Medium uses two thirds and Low uses one third. Off
+        removes the pulse.
+      </p>
       <h3>Global shortcuts</h3>
       <div className="group">
         {Object.entries(actions).map(([k, name]) => {

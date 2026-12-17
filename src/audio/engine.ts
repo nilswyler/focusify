@@ -1,7 +1,7 @@
 import { genres, type Track } from "../shared/catalog"
 import type { Bank } from "./bank"
 import { bar, type Event, tempo } from "./score"
-import { type Pulse, Space, Tremolo } from "./space"
+import { type Pulse, Space, Tremolo, PresenceBand } from "./space"
 const tau = Math.PI * 2
 const sine = Float32Array.from({ length: 16384 }, (_, i) => Math.sin((i * tau) / 16384))
 function sin(p: number) {
@@ -109,6 +109,8 @@ export class Engine {
   private readonly framesPerBar: number
   private space: Space
   private trem: Tremolo
+  private bandL: PresenceBand
+  private bandR: PresenceBand
   private warmth: number
   private makeup: number
   private lpL = 0
@@ -126,6 +128,10 @@ export class Engine {
     this.barIndex = Math.floor((offset * rate) / this.framesPerBar)
     this.frame = Math.round(this.barIndex * this.framesPerBar)
     this.space = new Space(rate, beat, [0.38, 0.51, 0.39, 0.24, 0.28, 0.18, 0.31, 0.43][g])
+    const [low, high] =
+      track.mode === "Focus" ? [200, 1000] : track.mode === "Sleep" ? [70, 500] : [120, 850]
+    this.bandL = new PresenceBand(rate, low, high)
+    this.bandR = new PresenceBand(rate, low, high)
     this.trem = new Tremolo(rate, pulse.hz, pulse.depth)
     this.warmth = 1 - Math.exp((-tau * (g === 5 ? 2600 : track.mode === "Sleep" ? 3100 : 8500)) / rate)
     this.makeup = [0.94, 0.69, 0.75, 1.12, 1.22, 1.19, 0.86, 1.09][g]
@@ -153,10 +159,8 @@ export class Engine {
       let a = 0,
         b = 0
       for (let j = this.voices.length - 1; j >= 0; j--) {
-        const voice = this.voices[j],
-          v = voice.e.voice
-        const base = voice.tick()
-        const x = v === "sub" || v === "kick" || v === "surf" ? base : base * mod
+        const voice = this.voices[j]
+        const x = voice.tick()
         a += x * voice.l
         b += x * voice.r
         if (voice.age >= voice.length) this.voices.splice(j, 1)
@@ -164,8 +168,8 @@ export class Engine {
       this.lpL += this.warmth * (a - this.lpL)
       this.lpR += this.warmth * (b - this.lpR)
       this.space.push(this.lpL, this.lpR)
-      l[i] = 0.88 * Math.tanh(this.space.left * this.makeup)
-      r[i] = 0.88 * Math.tanh(this.space.right * this.makeup)
+      l[i] = 0.88 * Math.tanh(this.bandL.process(this.space.left, mod) * this.makeup)
+      r[i] = 0.88 * Math.tanh(this.bandR.process(this.space.right, mod) * this.makeup)
     }
     return looped
   }

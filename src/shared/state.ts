@@ -12,7 +12,7 @@ const track = z
 const pulse = z.object({
   hz: z.number().min(0.25).max(24),
   amount: z.int().min(0).max(3),
-  depth: z.number().min(0.01).max(0.3),
+  depth: z.number().min(0.01).max(0.6),
 })
 const sec = z.int().min(0).max(30000)
 const gain = z.number().min(0).max(1)
@@ -53,6 +53,7 @@ const preferences = z
 export type Prefs = z.infer<typeof preferences>
 const history = z.array(track).max(100)
 export const disk = z.object({
+  tuning: z.literal(2).optional(),
   prefs: preferences.extend({ crossfadeSeconds: crossfade.default(0) }),
   track,
   recents: history,
@@ -71,6 +72,7 @@ export type Runtime = {
 }
 export type State = Saved & Runtime
 export const initial = (): Saved => ({
+  tuning: 2,
   track: { mode: "Focus", activity: "Deep Work", genre: "Ambient electronic", seed: 704 },
   elapsed: 0,
   position: 0,
@@ -104,10 +106,10 @@ export const initial = (): Saved => ({
       show: "",
     },
     sound: {
-      Focus: { hz: 9, amount: 2, depth: 0.2 },
-      Relax: { hz: 3, amount: 1, depth: 0.14 },
-      Sleep: { hz: 0.75, amount: 0, depth: 0.09 },
-      Meditate: { hz: 1.5, amount: 1, depth: 0.12 },
+      Focus: { hz: 16, amount: 2, depth: 0.36 },
+      Relax: { hz: 3, amount: 1, depth: 0.18 },
+      Sleep: { hz: 0.5, amount: 0, depth: 0.24 },
+      Meditate: { hz: 1.5, amount: 1, depth: 0.15 },
     },
   },
 })
@@ -115,6 +117,21 @@ export function restore(json: string): State {
   let saved = initial()
   try {
     saved = disk.parse(JSON.parse(json))
+    if (!saved.tuning) {
+      // Upgrade factory presets once. Keep custom rate/depth pairs and every level selection.
+      const defaults = initial().prefs.sound
+      for (const [mode, hz, depth] of [
+        ["Focus", 9, 0.2],
+        ["Relax", 3, 0.14],
+        ["Sleep", 0.75, 0.09],
+        ["Meditate", 1.5, 0.12],
+      ] as const) {
+        const current = saved.prefs.sound[mode]
+        if (current.hz === hz && current.depth === depth)
+          saved.prefs.sound[mode] = { ...defaults[mode], amount: current.amount }
+      }
+      saved.tuning = 2
+    }
   } catch {
     /* first launch or malformed file */
   }
@@ -223,7 +240,9 @@ export function clock(s: State) {
         : s.elapsed
   return [Math.floor(seconds / 60), String(seconds % 60).padStart(2, "0")].join(":")
 }
+export function modulation({ hz, depth, amount }: z.infer<typeof pulse>) {
+  return { hz, depth: depth * (amount / 3) }
+}
 export function sound(s: State) {
-  const { hz, amount, depth } = s.prefs.sound[s.track.mode]
-  return { hz, depth: depth * [0, 0.3, 0.6, 1][amount] }
+  return modulation(s.prefs.sound[s.track.mode])
 }

@@ -43,6 +43,30 @@ export interface Pulse {
   hz: number
   depth: number
 }
+// Unity-peak, constant-Q bandpass. Add its modulated delta to the untouched dry
+// signal so Off is bit transparent and the room tails receive the same pulse.
+export class PresenceBand {
+  private a1: number
+  private a2: number
+  private b0: number
+  private z1 = 0
+  private z2 = 0
+  constructor(rate: number, low: number, high: number) {
+    const center = Math.sqrt(low * high)
+    const w = (2 * Math.PI * center) / rate
+    const alpha = (Math.sin(w) * (high - low)) / (2 * center)
+    this.a1 = (-2 * Math.cos(w)) / (1 + alpha)
+    this.a2 = (1 - alpha) / (1 + alpha)
+    this.b0 = alpha / (1 + alpha)
+  }
+  process(x: number, delta: number) {
+    const scaled = this.b0 * x
+    const y = scaled + this.z1
+    this.z1 = this.z2 - this.a1 * y
+    this.z2 = -scaled - this.a2 * y
+    return x + delta * y
+  }
+}
 export class Tremolo {
   private phase = 0
   constructor(
@@ -55,6 +79,6 @@ export class Tremolo {
     this.depth += (p.depth - this.depth) * 0.0005
     this.phase += this.hz / this.rate
     if (this.phase >= 1) this.phase--
-    return 1 + this.depth * Math.sin(this.phase * 2 * Math.PI)
+    return this.depth * Math.sin(this.phase * 2 * Math.PI)
   }
 }
