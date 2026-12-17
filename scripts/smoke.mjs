@@ -68,6 +68,21 @@ try {
   await wait(400)
   await pop.mouse.move(5, 64)
   await shot(pop, "popup")
+  const bottom = await pop.locator("nav").boundingBox()
+  assert.ok(bottom && bottom.y + bottom.height >= (await pop.evaluate(() => innerHeight)) - 20)
+  assert.equal(
+    await app.evaluate(({ BrowserWindow, screen }) => {
+      const window = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith("#popup"))
+      return window.getBounds().y - screen.getDisplayMatching(window.getBounds()).workArea.y
+    }),
+    0,
+  )
+  const repeat = pop.getByLabel("Repeat track")
+  assert.equal(await repeat.getAttribute("aria-pressed"), "false")
+  await repeat.click()
+  await page.waitForSelector('.repeat[aria-pressed="true"]')
+  await repeat.click()
+  await page.waitForSelector('.repeat[aria-pressed="false"]')
   console.log(
     "windows",
     await app.evaluate(({ BrowserWindow }) =>

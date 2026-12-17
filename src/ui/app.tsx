@@ -259,14 +259,9 @@ function App({ s }: { s: State }) {
         {compact && <strong>focusify</strong>}
         <div className="row">
           {compact ? (
-            <>
-              <Icon label="Full window" click={() => dispatch("show")}>
-                <Maximize2 size={17} />
-              </Icon>
-              <Icon label="Settings" click={() => go("Settings")}>
-                <Settings2 size={19} />
-              </Icon>
-            </>
+            <Icon label="Full window" click={() => dispatch("show")}>
+              <Maximize2 size={17} />
+            </Icon>
           ) : (
             <Icon label="Mini player" click={() => dispatch("popup")}>
               <Minimize2 size={18} />
@@ -361,7 +356,7 @@ function App({ s }: { s: State }) {
         return (
           <button
             type="button"
-            aria-current={page === label ? "page" : undefined}
+            aria-current={!expanded && page === label ? "page" : undefined}
             key={label}
             onClick={() => go(label)}
           >
@@ -486,22 +481,20 @@ function App({ s }: { s: State }) {
         {(!compact || expanded) && player}
       </main>
       {compact && !expanded && (
-        <>
-          <div className="mini">
-            <button type="button" className="track" onClick={() => expand(true)}>
-              <i style={art(scene(t))} />
-              <span>
-                {title(t)}
-                <small>{t.genre}</small>
-              </span>
-              <ChevronUp size={14} />
-            </button>
-            {timer}
-            <Transport s={s} mini />
-          </div>
-          {nav}
-        </>
+        <div className="mini">
+          <button type="button" className="track" onClick={() => expand(true)}>
+            <i style={art(scene(t))} />
+            <span>
+              {title(t)}
+              <small>{t.genre}</small>
+            </span>
+            <ChevronUp size={14} />
+          </button>
+          {timer}
+          <Transport s={s} mini />
+        </div>
       )}
+      {compact && nav}
       {sheet && (
         <Sheet title={sheet} close={() => show("")}>
           {sheet === "Activity" ? (

@@ -810,8 +810,8 @@ aside {
 /* Menu-bar player */
 .compact {
   --gutter: 25px;
-  --base: 23px;
-  border-radius: 23px;
+  --base: 8px;
+  border-radius: 0 0 23px 23px;
   isolation: isolate;
 }
 .compact .browse,
@@ -849,7 +849,22 @@ aside {
   height: 33px;
 }
 .compact .sky {
-  height: 53%;
+  height: 50%;
+}
+.compact .info .transport {
+  margin: 27px auto 15px;
+}
+.compact .modulation {
+  margin-top: 14px;
+  padding-top: 15px;
+}
+.compact:not(:has(.mini)) nav {
+  box-shadow: none;
+  border: 1px solid var(--line);
+  margin: 8px 19px 16px;
+}
+.compact .info h1 {
+  font-size: clamp(28px, 8.55vw, 34px);
 }
 .compact .transport {
   gap: 15px;
