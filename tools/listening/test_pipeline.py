@@ -73,3 +73,55 @@ class ScoreTests(unittest.TestCase):
         for g in (0, 1, 2, 3, 4, 5, 6, 7, 11, 12):
             for bar in range(4):
                 drums(Probe(), g, bar, bar % 2, 0.8)
+
+
+class ReviewTests(unittest.TestCase):
+    def test_matching_style_and_research_limits(self):
+        from review import TAGS, search
+        from score import BOOK
+
+        self.assertEqual(set(TAGS), {style for style, _, _ in BOOK})
+        row = {
+            "license": "https://creativecommons.org/licenses/by/3.0/",
+            "status": "metadata-only",
+            "title": "Bass",
+            "tags": ["genre---electronic"],
+            "creator": "One",
+        }
+        data = [
+            row,
+            dict(row, title="other bass"),
+            dict(row, creator="Two", tags=["instrument---voice", "genre---techno"]),
+            dict(
+                row,
+                creator="Three",
+                license="https://creativecommons.org/licenses/by-nc/3.0/",
+            ),
+            dict(row, creator="Four", tags=["genre---techno", "genre---electronic"]),
+        ]
+        self.assertEqual(
+            list(search(data, "bass", "Deep pulse", research=True)), [data[4], row]
+        )
+        self.assertFalse(list(search(data, "bass")))
+
+    def test_partial_feedback_ignores_unrated(self):
+        from review import read_ratings
+
+        previews = {
+            k: {"title": k, "style": "Deep pulse", "bpm": 120} for k in ("a", "b")
+        }
+        items = [
+            {"id": k, "title": k, "stars": stars, "note": ""}
+            for k, stars in zip(previews, (4, 0))
+        ]
+        data = {"collection": "focusify.listening.1", "tracks": items}
+        self.assertEqual(
+            read_ratings(data, previews), [(4, "Deep pulse", [(4, "a", 120, "")])]
+        )
+        for invalid in (
+            dict(items[1], id="a"),
+            dict(items[1], stars=True),
+            dict(items[1], stars=6),
+        ):
+            with self.assertRaises(ValueError):
+                read_ratings(dict(data, tracks=[items[0], invalid]), previews)
