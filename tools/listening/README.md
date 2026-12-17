@@ -1,8 +1,14 @@
 # Focusify Listening Room
 
-Compare 30 instrumental previews across 15 styles in a separate offline player. Each style has two arrangements with different harmony, instrumentation or rhythm. The room has its own browser storage and leaves the installed app, its library and its settings alone.
+Audition an independent collection of recordings or compare 30 instrumental previews across 15 styles in a separate offline player. In the 30-preview collection, each style has two arrangements with different harmony, instrumentation or rhythm. The room has its own browser storage and leaves the installed app, its library and its settings alone.
 
-## Listen and rate
+## Audition a recording library
+
+Open the collection’s `index.html` in Chrome. **Style tour** samples up to 30 seconds of the first visible recording in each style. **End tour** lets the current track play on. Filter by activity, style, mood or length before starting a tour. Click any title outside the tour for full playback or use **Midpoint** to skip the introduction.
+
+Use keys **1–5** to rate a track and **0** to clear it. **Ratings → Export ratings** saves `focusify-recording-ratings.json`. Keep a backup before changing browsers or moving the player. The recording library and the original paired previews use separate feedback files. Neither changes desktop playback.
+
+## Compare paired previews
 
 Open `index.html` in a regular Chrome window. Keep the `media` folder beside it. Start with **Blue Orbit**, then press **B** to hear **Vector Field** at the same elapsed time. The tempos differ, so the beats may land at different times.
 
@@ -83,3 +89,29 @@ The Python tests use synthetic signals and metadata. The browser test requires a
 npm run lint && npm run typecheck
 node tools/listening/smoke.mjs "$WORK"
 ```
+
+
+## Build a recording library
+
+Use the same Python environment and FFmpeg installation as above. Keep your selection, assets and output outside the checkout. Create a private `selection.json` array with one object per recording. Each object needs these fields.
+
+- `id` uses 1–60 lowercase ASCII letters, digits or hyphens. Keep it stable across listening sessions.
+- `original` names an audio file in the input directory. `sha256` is the hex digest of that file.
+- `artist`, `title`, `style` and `kind` supply the display details. Use `Music` or `Nature` for `kind`.
+- `activities` is a nonempty array drawn from Focus, Relax, Sleep and Meditate. `moods` is a nonempty array of editorial tags.
+- `license` must be `CC0-1.0`. `source` is the public HTTPS rights or credit page. An optional `catalog` links to a separate directory listing.
+
+Check the recording and composition rights at the source before selecting a file. A catalog tag or matching checksum cannot establish ownership. Exclude ambiguous claims and review conflicting file metadata. The encoder uses a single gain adjustment, then measures the 128 kbps stereo MP3 and checks its duration, level and peak. It preserves the performance without adding percussion, looping or time stretching.
+
+```sh
+ROOT="$HOME/Music/Recording Auditions"
+OUT="$ROOT/room"
+"$PY" tools/listening/recordings.py "$ROOT/selection.json" "$ROOT/originals" "$OUT"
+node tools/listening/build.mjs "$OUT" --recordings
+node tools/listening/smoke.mjs "$OUT" --recordings
+"$PY" tools/listening/pack.py "$OUT" "$ROOT/recordings.zip" --recordings
+# After exporting feedback from the room
+"$PY" tools/listening/review.py "$OUT" --recordings --ratings "$HOME/Downloads/focusify-recording-ratings.json"
+```
+
+The archive contains the player, indexed media, credits, licenses, an M3U8 playlist and two searchable catalogs. The SQLite tables `tracks`, `activities` and `moods` join on `id`. The JSON catalog also contains waveform bins and measured levels. The packer verifies hashes and only includes listed files. Unpack the archive before opening the player.
