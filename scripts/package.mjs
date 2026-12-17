@@ -1,7 +1,8 @@
 import { packager } from "@electron/packager"
 import { cpSync, readFileSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs"
 import { execFileSync } from "node:child_process"
-import { join, resolve } from "node:path"
+import { createHash } from "node:crypto"
+import { basename, join, resolve } from "node:path"
 const run = (file, ...args) => execFileSync(file, args, { stdio: "inherit" })
 const read = (p) => JSON.parse(readFileSync(p, "utf8"))
 const { name, version, productName, description, main, author, license } = read("package.json")
@@ -109,6 +110,8 @@ try {
     path,
   )
   run("hdiutil", "verify", path)
+  const hash = createHash("sha256").update(readFileSync(path)).digest("hex")
+  writeFileSync(`${path}.sha256`, `${hash}  ${basename(path)}\n`)
 } finally {
   rmSync(dmg, { recursive: true, force: true })
 }

@@ -15,7 +15,8 @@
     "package": "npm run check && node scripts/package.mjs",
     "render": "tsx scripts/render.ts",
     "smoke": "npm run build && node scripts/smoke.mjs",
-    "test:native": "mkdir -p build && swiftc native/Detection.swift tests/DetectionTests.swift -o build/detection-test && build/detection-test"
+    "test:native": "mkdir -p build && swiftc native/Detection.swift tests/DetectionTests.swift -o build/detection-test && build/detection-test",
+    "install:mac": "node scripts/install.mjs"
   },
   "repository": {
     "type": "git",
