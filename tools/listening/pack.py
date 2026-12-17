@@ -39,6 +39,11 @@ def recording_files(work):
         ):
             raise ValueError("Unverified recording or mismatched database")
         yield t["file"], t["sha256"]
+        if "stereo" in t:
+            ref = t["stereo"]
+            if ref["file"] != f"stereo/{t['id']}.mp3":
+                raise ValueError("Unexpected stereo reference path")
+            yield ref["file"], ref["sha256"]
 
 
 def pack(work, output, recordings=False):

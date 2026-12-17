@@ -75,6 +75,21 @@ function recordingPlaylist() {
   assert.equal(new Set(rows.map((t) => t.sha256)).size, rows.length)
   return rows.map((t) => {
     assert.match(t.id, /^[a-z0-9-]+$/)
+    assert.equal(Boolean(t.stereo), Boolean(rows[0].stereo))
+    if (t.stereo) {
+      assert.equal(t.stereo.file, `stereo/${t.id}.mp3`)
+      assert.equal(
+        createHash("sha256")
+          .update(readFileSync(join(folder, t.stereo.file)))
+          .digest("hex"),
+        t.stereo.sha256,
+      )
+      assert.ok(t.seconds >= 900 && t.seconds <= 1800 && Math.abs(t.seconds - t.stereo.seconds) < 0.05)
+      assert.ok(
+        t.stereo.measurements.truePeak < -0.7 &&
+          Math.abs(t.stereo.measurements.lufs - t.measurements.lufs) <= 0.25,
+      )
+    }
     assert.equal(t.file, `media/${t.id}.mp3`)
     assert.equal(t.kbps, 128)
     assert.equal(t.license, "CC0-1.0")
@@ -93,6 +108,7 @@ function recordingPlaylist() {
 }
 const recordings = process.argv.includes("--recordings")
 const playlist = recordings ? recordingPlaylist() : studyPlaylist()
+const comparison = Boolean(playlist[0].stereo)
 const { outputFiles } = await build({
   entryPoints: ["tools/listening/room.tsx"],
   bundle: true,
@@ -128,16 +144,19 @@ writeFileSync(
 )
 writeFileSync(
   join(folder, "CREDITS.txt"),
-  playlist
-    .map((t) =>
-      [
-        `${t.title} · ${t.style}`,
-        recordings
-          ? `${t.artist} · Stereo MP3 128 kbps · Level adjusted`
-          : "Original arrangement for Focusify.",
-        ...t.credits.map((a) => `CC0 1.0 · ${a.who} · ${a.link}`),
-      ].join("\n"),
-    )
-    .join("\n\n"),
+  (comparison
+    ? "Independent Focusify edits of the CC0 sources listed below.\nBinaural responses by Bill Gardner and Keith Martin, MIT Media Lab (1994). https://sound.media.mit.edu/resources/KEMAR.html\n\n"
+    : "") +
+    playlist
+      .map((t) =>
+        [
+          `${t.title} · ${t.style}`,
+          recordings
+            ? `${t.artist} · Stereo MP3 128 kbps · Level adjusted`
+            : "Original arrangement for Focusify.",
+          ...t.credits.map((a) => `CC0 1.0 · ${a.who} · ${a.link}`),
+        ].join("\n"),
+      )
+      .join("\n\n"),
 )
 console.log("Listening room ready at", join(folder, "index.html"))

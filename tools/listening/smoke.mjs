@@ -39,7 +39,7 @@ const queue = page.locator(".track")
 const title = page.locator("h1")
 const notes = page.getByLabel("Listening notes")
 const progress = page.locator(".progress")
-async function playing(i, at = 0) {
+async function playing(i, at = 0, stereo = false) {
   await page.waitForFunction(
     ({ file, at }) => {
       const a = document.querySelector("audio")
@@ -51,7 +51,14 @@ async function playing(i, at = 0) {
         a.currentTime > at
       )
     },
-    { file: library ? library[i - 1].file : `/${String(i).padStart(2, "0")}.mp3`, at },
+    {
+      file: library
+        ? stereo
+          ? library[i - 1].stereo.file
+          : library[i - 1].file
+        : `/${String(i).padStart(2, "0")}.mp3`,
+      at,
+    },
   )
   await expect(button("Pause")).toBeVisible()
 }
@@ -72,48 +79,55 @@ async function checkLibrary(rows) {
   await page.evaluate(() => document.fonts.ready)
   await screenshot("desktop")
   const by = (name) => page.getByLabel(name, { exact: true })
-  for (const [name, field] of [
-    ["Activity", "activities"],
-    ["Style", "style"],
-    ["Mood", "moods"],
-  ]) {
-    for (const label of new Set(rows.flatMap((t) => t[field]))) {
-      await by(name).selectOption({ label })
-      const matches = rows.filter((t) =>
-        name === "Style" ? t.style === label : t[field].includes(label),
-      )
-      await expect(queue).toHaveCount(matches.length)
-      assert.deepEqual(
-        await queue.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label"))),
-        matches.map((t) => t.title),
-      )
-      if (name === "Activity")
-        await expect(by("Style").locator("optgroup option:not([value])")).toHaveCount(
-          new Set(matches.map((t) => t.style)).size,
+  if (rows[0].stereo) {
+    await expect(button("Headphones")).toHaveAttribute("aria-pressed", "true")
+    await button("Stereo").click()
+    await expect(audio).toHaveJSProperty("paused", true)
+    await button("Headphones").click()
+  } else {
+    for (const [name, field] of [
+      ["Activity", "activities"],
+      ["Style", "style"],
+      ["Mood", "moods"],
+    ]) {
+      for (const label of new Set(rows.flatMap((t) => t[field]))) {
+        await by(name).selectOption({ label })
+        const matches = rows.filter((t) =>
+          name === "Style" ? t.style === label : t[field].includes(label),
         )
+        await expect(queue).toHaveCount(matches.length)
+        assert.deepEqual(
+          await queue.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label"))),
+          matches.map((t) => t.title),
+        )
+        if (name === "Activity")
+          await expect(by("Style").locator("optgroup option:not([value])")).toHaveCount(
+            new Set(matches.map((t) => t.style)).size,
+          )
+      }
+      await by(name).selectOption("")
     }
-    await by(name).selectOption("")
+    await button("Style tour").click()
+    const route = rows.filter((t, i) => rows.findIndex((r) => r.style === t.style) === i)
+    await expect(queue).toHaveCount(route.length)
+    for (const [n, t] of route.entries()) {
+      const offset = Math.max(0, Math.min(t.seconds - 30, t.seconds * 0.42))
+      await playing(rows.indexOf(t) + 1, Math.max(0, offset - 0.3))
+      await expect(page.locator(".stagebar")).toContainText(`Style tour · ${n + 1} / ${route.length} ·`)
+      if (!n) await screenshot("tour")
+      await audio.evaluate((a, start) => {
+        a.currentTime = Math.min(a.duration - 0.18, start + 29.85)
+      }, offset)
+    }
+    await expect(button("Style tour")).toBeVisible()
+    await expect(audio).toHaveJSProperty("paused", true)
+    await queue.first().click()
+    await playing(1)
+    await button("Pause").click()
+    await button("30+ min").click()
+    await expect(queue).toHaveCount(rows.filter((t) => t.seconds >= 1800).length)
+    await button("All").click()
   }
-  await button("Style tour").click()
-  const route = rows.filter((t, i) => rows.findIndex((r) => r.style === t.style) === i)
-  await expect(queue).toHaveCount(route.length)
-  for (const [n, t] of route.entries()) {
-    const offset = Math.max(0, Math.min(t.seconds - 30, t.seconds * 0.42))
-    await playing(rows.indexOf(t) + 1, Math.max(0, offset - 0.3))
-    await expect(page.locator(".stagebar")).toContainText(`Style tour · ${n + 1} / ${route.length} ·`)
-    if (!n) await screenshot("tour")
-    await audio.evaluate((a, start) => {
-      a.currentTime = Math.min(a.duration - 0.18, start + 29.85)
-    }, offset)
-  }
-  await expect(button("Style tour")).toBeVisible()
-  await expect(audio).toHaveJSProperty("paused", true)
-  await queue.first().click()
-  await playing(1)
-  await button("Pause").click()
-  await button("30+ min").click()
-  await expect(queue).toHaveCount(rows.filter((t) => t.seconds >= 1800).length)
-  await button("All").click()
   await button("Midpoint").click()
   await playing(1, rows[0].seconds / 2 - 0.3)
   await page.keyboard.press("Space")
@@ -129,7 +143,7 @@ async function checkLibrary(rows) {
   const [dl] = await Promise.all([page.waitForEvent("download"), button("Export ratings").click()])
   const file = await dl.path()
   const saved = JSON.parse(await readFile(file, "utf8"))
-  assert.equal(saved.collection, "focusify.recordings.1")
+  assert.equal(saved.collection, rows[0].stereo ? "focusify.headphones.1" : "focusify.recordings.1")
   assert.equal(saved.tracks[0].artist, rows[0].artist)
   assert.equal(saved.tracks[0].stars, 4)
   assert.equal(saved.tracks.length, count)
@@ -148,6 +162,16 @@ async function checkLibrary(rows) {
   for (const [i, t] of rows.entries()) {
     await queue.nth(i).click()
     await playing(i + 1)
+    if (t.stereo) {
+      await button("Midpoint").click()
+      const at = t.seconds / 2
+      await playing(i + 1, at - 0.25)
+      await button("Stereo").click()
+      await playing(i + 1, at - 0.25, true)
+      await page.keyboard.press("b")
+      await playing(i + 1, at - 0.25)
+      assert((await audio.evaluate((a) => a.currentTime)) < at + 3)
+    }
     await expect(title).toHaveText(t.title)
     assert(Math.abs((await audio.evaluate((a) => a.duration)) - t.seconds) < 0.25)
     await expect(button("Next unrated")).toBeInViewport({ ratio: 1 })

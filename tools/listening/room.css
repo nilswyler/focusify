@@ -976,3 +976,47 @@ h1.longtitle {
     padding-inline: 6px;
   }
 }
+.stagebar .ab {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 99px;
+  background: #061d5899;
+  backdrop-filter: blur(18px);
+}
+.stagebar .ab button {
+  background: none;
+  width: auto;
+  height: 30px;
+  font-size: 13px;
+  padding-inline: 13px;
+  backdrop-filter: none;
+}
+.stagebar .ab button[aria-pressed="true"] {
+  color: #1154d6;
+  background: white;
+}
+.listen-tip {
+  margin: 18px var(--edge) 10px;
+  color: #4c6487;
+  line-height: 1.5;
+  font-size: 15px;
+}
+@media (max-width: 430px) {
+  .stagebar:has(.ab) {
+    gap: 6px;
+  }
+  .stagebar:has(.ab) span {
+    display: none;
+  }
+  .stagebar .ab button {
+    padding-inline: 11px;
+  }
+}
+
+.stagebar .ab button[aria-pressed="false"] {
+  color: white;
+}
+.stagebar .ab button[aria-pressed="false"]:hover {
+  background: #ffffff1a;
+}

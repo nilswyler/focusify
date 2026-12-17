@@ -37,6 +37,7 @@ type Recording = {
   activities?: string[]
   kind?: "Music" | "Nature"
   file: string
+  stereo?: { file: string }
   seconds: number
   wave: number[]
   credits: { link: string; who: string }[]
@@ -44,8 +45,13 @@ type Recording = {
 declare const PLAYLIST: Recording[]
 const tracks = PLAYLIST
 const recordings = Boolean(tracks[0]?.artist)
+const comparison = Boolean(tracks[0]?.stereo)
 const noun = recordings ? "track" : "preview"
-const storageKey = recordings ? "focusify.recordings.1" : "focusify.listening.1"
+const storageKey = comparison
+  ? "focusify.headphones.1"
+  : recordings
+    ? "focusify.recordings.1"
+    : "focusify.listening.1"
 const styles = [...new Set(tracks.map((t) => t.style))]
 const moods = [...new Set(tracks.flatMap((t) => t.moods ?? []))].sort()
 function matchesActivity(t: Recording, mode: string) {
@@ -54,9 +60,10 @@ function matchesActivity(t: Recording, mode: string) {
 type Reaction = { stars: number; note: string }
 type Ratings = Record<string, Reaction>
 const empty: Reaction = { stars: 0, note: "" }
-const filters = recordings
-  ? ["All", "Unrated", "Rated", "Top rated", "30+ min"]
-  : ["All", "Unrated", "Rated", "Top rated"]
+const filters =
+  recordings && !comparison
+    ? ["All", "Unrated", "Rated", "Top rated", "30+ min"]
+    : ["All", "Unrated", "Rated", "Top rated"]
 // Sample a developed section, leaving shorter field recordings intact.
 const clipStart = (t: Recording) => Math.max(0, Math.min(t.seconds * 0.42, t.seconds - 30))
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`
@@ -109,6 +116,7 @@ function Cover({ i, big = false }: { i: number; big?: boolean }) {
 function Room() {
   const [ratings, setRatings] = useState<Ratings>(initial.data)
   const [persist, setPersist] = useState(initial.writable)
+  const [spatial, setSpatial] = useState(true)
   const [selected, select] = useState(0)
   const [tour, setTour] = useState<number[]>([])
   const touring = tour.length > 0
@@ -192,6 +200,16 @@ function Room() {
         warn("Playback failed. Check that the media folder is beside the player.")
     })
   }
+  function compare(enabled: boolean) {
+    const a = player.current
+    if (!a || !track.stereo || spatial === enabled) return
+    const resume = !a.paused
+    pending.current = { time: pending.current?.time ?? a.currentTime, id: selected }
+    a.pause()
+    a.src = enabled ? track.file : track.stereo.file
+    setSpatial(enabled)
+    if (resume) play()
+  }
   const toggle = () => (player.current?.paused ? play() : player.current?.pause())
   const go = (i: number, keep = false, auto = true, sample = touring) => {
     const a = player.current
@@ -215,7 +233,7 @@ function Room() {
     }
     pending.current = { time, id: i }
     a.pause()
-    a.src = tracks[i].file
+    a.src = (!spatial && tracks[i].stereo?.file) || tracks[i].file
     select(i)
     setPosition(time)
     preview(0)
@@ -288,6 +306,8 @@ function Room() {
       else if (e.key === "ArrowRight") step(1)
       else if (e.key === "ArrowLeft") step(-1)
       else if (e.key === "Tab") return
+      else if (comparison && ["a", "b"].includes(e.key.toLowerCase()))
+        compare(e.key.toLowerCase() === "b")
       else if (!recordings && (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "b"))
         go(selected - (selected % 2) + Number(e.key.toLowerCase() === "b"), true, true)
       else if (e.key.toLowerCase() === "r") toggleRepeat()
@@ -317,7 +337,11 @@ function Room() {
     download.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     )
-    download.download = recordings ? "focusify-recording-ratings.json" : "focusify-ratings.json"
+    download.download = comparison
+      ? "focusify-headphone-ratings.json"
+      : recordings
+        ? "focusify-recording-ratings.json"
+        : "focusify-ratings.json"
     download.click()
     setTimeout(() => URL.revokeObjectURL(download.href), 5000)
   }
@@ -377,7 +401,7 @@ function Room() {
       <header>
         <div className="logo">
           <Brand />
-          <span>{recordings ? "Recordings" : "Listening room"}</span>
+          <span>{comparison ? "Headphone sessions" : recordings ? "Recordings" : "Listening room"}</span>
         </div>
         <div className="tools">
           <div className="progress">
@@ -414,6 +438,16 @@ function Room() {
                   ? `Style tour · ${tour.indexOf(selected) + 1} / ${tour.length} · ${Math.max(0, Math.ceil(Math.min(30 + clipStart(track), track.seconds) - position))}s`
                   : `${String(selected + 1).padStart(2, "0")} / ${tracks.length}`}
               </span>
+              {comparison && !touring && (
+                <div className="ab">
+                  <button type="button" aria-pressed={!spatial} onClick={() => compare(false)}>
+                    Stereo
+                  </button>
+                  <button type="button" aria-pressed={spatial} onClick={() => compare(true)}>
+                    Headphones
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 title="Track credits"
@@ -604,7 +638,11 @@ function Room() {
                 value={rating.note}
                 aria-label="Listening notes"
                 onChange={(e) => rate({ note: e.target.value })}
-                placeholder="What would you keep or change?"
+                placeholder={
+                  comparison
+                    ? "How do the depth, volume and pace feel?"
+                    : "What would you keep or change?"
+                }
               />
               <div className="under">
                 <button type="button" disabled={!rating.stars} onClick={() => rate({ stars: 0 })}>
@@ -639,14 +677,14 @@ function Room() {
               >
                 <ArrowLeft />
               </button>
-              <h2>{recordings ? "Library" : "Previews"}</h2>
+              <h2>{comparison ? "Deep work" : recordings ? "Library" : "Previews"}</h2>
               <span>
                 {recordings
                   ? `${choices.length} ${choices.length === 1 ? "track" : "tracks"}`
                   : `${styles.length} styles`}
               </span>
             </div>
-            {recordings && (
+            {recordings && !comparison && (
               <button
                 type="button"
                 className="swap tour"
@@ -677,7 +715,13 @@ function Room() {
               />
             </div>
           </div>
-          {recordings && (
+          {comparison && (
+            <p className="listen-tip">
+              Switch between <b>Stereo</b> and <b>Headphones</b> at the same point in each track. Both
+              mixes are matched for loudness.
+            </p>
+          )}
+          {recordings && !comparison && (
             <div className="facets">
               <select
                 aria-label="Activity"
@@ -859,9 +903,11 @@ function Room() {
               <p>{track.description}</p>
               <h3>Music credits</h3>
               <p>
-                {recordings
-                  ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
-                  : "Original arrangement for Focusify."}
+                {comparison
+                  ? "Focusify edit of a CC0 recording · 128 kbps MP3. KEMAR measurements by Bill Gardner and Keith Martin, MIT Media Lab (1994)."
+                  : recordings
+                    ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
+                    : "Original arrangement for Focusify."}
                 {!recordings &&
                   (track.credits.length
                     ? " Includes material shared under CC0."
@@ -879,7 +925,11 @@ function Room() {
               {[
                 ["Space", "Play or pause"],
                 ["← →", `Previous or next ${noun}`],
-                ...(recordings ? [] : [["A / B", "Compare at the same time"]]),
+                ...(comparison
+                  ? [["A / B", "Stereo / Headphones"]]
+                  : recordings
+                    ? []
+                    : [["A / B", "Compare at the same time"]]),
                 ["1 – 5", "Rate this track"],
                 ["0", "Clear rating"],
                 ["R", `Repeat ${noun}`],

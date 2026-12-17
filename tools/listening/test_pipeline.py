@@ -264,6 +264,21 @@ class RecordingTests(unittest.TestCase):
                 self.assertEqual(
                     z.read("Focusify Recordings/media/key.mp3"), audio.read_bytes()
                 )
+            (root / "stereo").mkdir()
+            ref = root / "stereo/key.mp3"
+            ref.write_bytes(b"reference")
+            item["stereo"] = {
+                "file": "stereo/key.mp3",
+                "sha256": recordings.digest(ref),
+            }
+            recordings.index(root, [item])
+            self.assertEqual(len(list(pack.recording_files(root))), 2)
+            item["stereo"]["file"] = "stereo/../ratings.json"
+            recordings.index(root, [item])
+            with self.assertRaises(ValueError):
+                list(pack.recording_files(root))
+            del item["stereo"]
+            recordings.index(root, [item])
             audio.write_bytes(b"other")
             with self.assertRaises(ValueError):
                 pack.pack(root, root / "other.zip", True)
