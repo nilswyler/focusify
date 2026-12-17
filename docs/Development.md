@@ -14,7 +14,7 @@ Use `npm run smoke` on a logged-in macOS desktop. It opens a temporary profile, 
 
 ```sh
 npm run package
-hdiutil verify release/focusify-0.1.0-arm64.dmg
+hdiutil verify release/focusify-0.1.1-arm64.dmg
 codesign --verify --deep --strict release/focusify-darwin-arm64/focusify.app
 ```
 
