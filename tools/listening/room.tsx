@@ -57,6 +57,8 @@ const empty: Reaction = { stars: 0, note: "" }
 const filters = recordings
   ? ["All", "Unrated", "Rated", "Top rated", "30+ min"]
   : ["All", "Unrated", "Rated", "Top rated"]
+// Sample a developed section, leaving shorter field recordings intact.
+const clipStart = (t: Recording) => Math.max(0, Math.min(t.seconds * 0.42, t.seconds - 30))
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`
 function clean(raw: unknown) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid ratings")
@@ -108,6 +110,8 @@ function Room() {
   const [ratings, setRatings] = useState<Ratings>(initial.data)
   const [persist, setPersist] = useState(initial.writable)
   const [selected, select] = useState(0)
+  const [tour, setTour] = useState<number[]>([])
+  const touring = tour.length > 0
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState(0)
   const [repeat, setRepeat] = useState(false)
@@ -139,14 +143,17 @@ function Room() {
     matchesActivity(t, activity) &&
     matchesSearch(t) &&
     (tab !== 4 || t.seconds >= 1800)
-  const choices = tracks
+  const filtered = tracks
     .map((_, i) => i)
     .filter((i) => {
       const t = tracks[i],
         v = ratings[t.id]?.stars || 0
       return inScope(t) && [true, !v, v > 0, v >= 4, true][tab]
     })
+  // Freeze the route so a rating in the Unrated view cannot skip a style.
+  const choices = touring ? tour : filtered
   const remaining = tracks.flatMap((t, i) => {
+    if (touring && !tour.includes(i)) return []
     if (i === selected || ratings[t.id]?.stars || (recordings && !inScope(t))) return []
     return [i]
   })
@@ -186,16 +193,26 @@ function Room() {
     })
   }
   const toggle = () => (player.current?.paused ? play() : player.current?.pause())
-  const go = (i: number, keep = false, auto = true) => {
+  const go = (i: number, keep = false, auto = true, sample = touring) => {
     const a = player.current
     if (!a) return
     setLibrary(false)
+    const time = sample
+      ? clipStart(tracks[i])
+      : keep
+        ? Math.min(a.currentTime, tracks[i].seconds - 0.3)
+        : 0
     if (i === selected) {
+      if (sample && !touring) {
+        a.currentTime = time
+        if (pending.current) pending.current = { time, id: i }
+        play()
+        return
+      }
       if (auto && keep && a.paused) play()
       else if (auto && !keep) toggle()
       return
     }
-    const time = keep ? Math.min(a.currentTime, tracks[i].seconds - 0.3) : 0
     pending.current = { time, id: i }
     a.pause()
     a.src = tracks[i].file
@@ -204,6 +221,35 @@ function Room() {
     preview(0)
     warn("")
     if (auto) play()
+  }
+  function toggleTour() {
+    if (touring) {
+      setTour([])
+      return
+    }
+    const seen = new Set<string>()
+    const route = filtered.filter((i) => {
+      const style = tracks[i].style
+      if (seen.has(style)) return false
+      seen.add(style)
+      return true
+    })
+    if (!route.length) return
+    setRepeat(false)
+    setTour(route)
+    go(route[0], false, true, true)
+  }
+  function toggleRepeat() {
+    setTour([])
+    setRepeat(!repeat)
+  }
+  function advance() {
+    if (choices.some((i) => i > selected)) step(1)
+    else {
+      player.current?.pause()
+      setPlaying(false)
+      setTour([])
+    }
   }
   const step = (dir: number, autoplay = true) => {
     let id: number | undefined
@@ -216,7 +262,7 @@ function Room() {
     if (id === undefined) id = dir > 0 ? choices[0] : choices.at(-1)
     if (id === undefined) return
     if (id === selected) {
-      if (player.current) player.current.currentTime = 0
+      if (player.current) player.current.currentTime = touring ? clipStart(track) : 0
       if (autoplay) play()
       return
     }
@@ -244,7 +290,7 @@ function Room() {
       else if (e.key === "Tab") return
       else if (!recordings && (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "b"))
         go(selected - (selected % 2) + Number(e.key.toLowerCase() === "b"), true, true)
-      else if (e.key.toLowerCase() === "r") setRepeat(!repeat)
+      else if (e.key.toLowerCase() === "r") toggleRepeat()
       else return
       e.preventDefault()
     }
@@ -313,12 +359,20 @@ function Room() {
         }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
-        onError={() => warn("Could not load this track. Keep the media folder beside index.html.")}
-        onEnded={() => {
-          if (choices.some((i) => i > selected)) step(1)
-          else setPlaying(false)
+        onTimeUpdate={(e) => {
+          const a = e.currentTarget
+          setPosition(a.currentTime)
+          if (
+            touring &&
+            !pending.current &&
+            !a.paused &&
+            !a.ended &&
+            a.currentTime >= clipStart(track) + 30
+          )
+            advance()
         }}
+        onError={() => warn("Could not load this track. Keep the media folder beside index.html.")}
+        onEnded={advance}
       />
       <header>
         <div className="logo">
@@ -356,7 +410,9 @@ function Room() {
             <Cover i={selected} big />
             <div className="stagebar">
               <span>
-                {String(selected + 1).padStart(2, "0")} / {tracks.length}
+                {touring
+                  ? `Style tour · ${tour.indexOf(selected) + 1} / ${tour.length} · ${Math.max(0, Math.ceil(Math.min(30 + clipStart(track), track.seconds) - position))}s`
+                  : `${String(selected + 1).padStart(2, "0")} / ${tracks.length}`}
               </span>
               <button
                 type="button"
@@ -378,7 +434,16 @@ function Room() {
                   {track.title}
                 </h1>
               </div>
-              {recordings ? (
+              {touring ? (
+                <button
+                  type="button"
+                  className="swap"
+                  onClick={toggleTour}
+                  title="Keep playing this track"
+                >
+                  End tour
+                </button>
+              ) : recordings ? (
                 <button
                   type="button"
                   className="swap"
@@ -421,6 +486,7 @@ function Room() {
                 value={position}
                 aria-label="Seek"
                 onChange={(e) => {
+                  if (touring) setTour([])
                   if (player.current) player.current.currentTime = +e.target.value
                   setPosition(+e.target.value)
                 }}
@@ -437,7 +503,7 @@ function Room() {
                 aria-pressed={repeat}
                 aria-label={`Repeat ${noun}`}
                 title={`Repeat ${noun}`}
-                onClick={() => setRepeat(!repeat)}
+                onClick={toggleRepeat}
               >
                 <Repeat1 size={21} />
               </button>
@@ -580,6 +646,22 @@ function Room() {
                   : `${styles.length} styles`}
               </span>
             </div>
+            {recordings && (
+              <button
+                type="button"
+                className="swap tour"
+                onClick={toggleTour}
+                title={
+                  touring
+                    ? "Keep playing this track"
+                    : "Play 30 seconds from one track in each visible style"
+                }
+                disabled={!choices.length}
+              >
+                {!touring && <Play size={12} fill="currentColor" />}
+                {touring ? "End tour" : "Style tour"}
+              </button>
+            )}
             <div className="search">
               <Search size={16} />
               <input
@@ -588,6 +670,7 @@ function Room() {
                 placeholder="Search"
                 value={search}
                 onChange={(e) => {
+                  setTour([])
                   find(e.target.value)
                   queue.current?.scrollTo(0, 0)
                 }}
@@ -600,6 +683,7 @@ function Room() {
                 aria-label="Activity"
                 value={activity}
                 onChange={(e) => {
+                  setTour([])
                   setActivity(e.target.value)
                   setStyle("")
                   queue.current?.scrollTo(0, 0)
@@ -614,6 +698,7 @@ function Room() {
                 aria-label="Style"
                 value={style}
                 onChange={(e) => {
+                  setTour([])
                   setStyle(e.target.value)
                   queue.current?.scrollTo(0, 0)
                 }}
@@ -638,6 +723,7 @@ function Room() {
                 aria-label="Mood"
                 value={mood}
                 onChange={(e) => {
+                  setTour([])
                   setMood(e.target.value)
                   queue.current?.scrollTo(0, 0)
                 }}
@@ -656,6 +742,7 @@ function Room() {
                 key={label}
                 aria-pressed={tab === i}
                 onClick={() => {
+                  setTour([])
                   setTab(i)
                   queue.current?.scrollTo(0, 0)
                 }}

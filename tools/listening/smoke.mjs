@@ -94,6 +94,23 @@ async function checkLibrary(rows) {
     }
     await by(name).selectOption("")
   }
+  await button("Style tour").click()
+  const route = rows.filter((t, i) => rows.findIndex((r) => r.style === t.style) === i)
+  await expect(queue).toHaveCount(route.length)
+  for (const [n, t] of route.entries()) {
+    const offset = Math.max(0, Math.min(t.seconds - 30, t.seconds * 0.42))
+    await playing(rows.indexOf(t) + 1, Math.max(0, offset - 0.3))
+    await expect(page.locator(".stagebar")).toContainText(`Style tour · ${n + 1} / ${route.length} ·`)
+    if (!n) await screenshot("tour")
+    await audio.evaluate((a, start) => {
+      a.currentTime = Math.min(a.duration - 0.18, start + 29.85)
+    }, offset)
+  }
+  await expect(button("Style tour")).toBeVisible()
+  await expect(audio).toHaveJSProperty("paused", true)
+  await queue.first().click()
+  await playing(1)
+  await button("Pause").click()
   await button("30+ min").click()
   await expect(queue).toHaveCount(rows.filter((t) => t.seconds >= 1800).length)
   await button("All").click()

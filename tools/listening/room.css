@@ -939,3 +939,40 @@ h1.longtitle {
     padding-inline: 6px;
   }
 }
+.tour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-left: auto;
+  margin-right: 10px;
+}
+@media (max-width: 1120px) {
+  .recordings .listhead span {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  .tour {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  .recordings .search input {
+    width: 53px;
+  }
+  .recordings .listhead > div {
+    gap: 6px;
+  }
+  .recordings .listhead h2 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 365px) {
+  .tour svg,
+  .recordings .search svg {
+    display: none;
+  }
+  .recordings .search {
+    padding-inline: 6px;
+  }
+}
