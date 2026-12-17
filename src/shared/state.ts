@@ -206,7 +206,7 @@ export function tick(s: State) {
 export function phase(s: State) {
   if (!s.prefs.intervals || s.completed) return ""
   const round = Math.floor(s.elapsed / 1800) + 1
-  return (s.elapsed % 1800 < 1500 ? "Work" : "Break") + " · " + round + " of 4"
+  return `${s.elapsed % 1800 < 1500 ? "Work" : "Break"} · ${round} of 4`
 }
 export function clock(s: State) {
   const seconds =

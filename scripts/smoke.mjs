@@ -67,6 +67,8 @@ try {
   await wait(320)
   await shot(pop, "browse")
   await pop.getByText("Explore", { exact: true }).click()
+  await pop.getByLabel("Filter genres").fill("Pia")
+  assert.equal(await pop.locator(".genres button").count(), 1)
   await pop.getByText("Piano", { exact: true }).click()
   await pop.getByLabel("Add favorite").click()
   await pop.getByText("High", { exact: true }).click()

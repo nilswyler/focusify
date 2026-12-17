@@ -122,6 +122,7 @@ function App({ s }: { s: State }) {
   const [page, setPage] = useState<Page>("Start")
   const [expanded, expand] = useState(compact)
   const [mode, select] = useState<Mode>(s.track.mode)
+  const [query, search] = useState("")
   const [sheet, show] = useState("")
   const [savedVolume, remember] = useState(0.52)
   const t = s.track,
@@ -130,6 +131,7 @@ function App({ s }: { s: State }) {
     time = p.minutes
   const favorite = s.favorites.some((x) => same(t, x))
   function go(where: Page) {
+    search("")
     setPage(where)
     expand(false)
     show("")
@@ -402,20 +404,35 @@ function App({ s }: { s: State }) {
                 </>
               )}
               {page === "Explore" && (
-                <div className="cards genres">
-                  {genres.map((genre, i) => (
-                    <button
-                      type="button"
-                      key={genre}
-                      style={art(i)}
-                      className="card"
-                      onClick={() => play({ ...t, genre, seed: (t.seed % 2000000000) + 1 })}
-                    >
-                      <Music2 />
-                      <strong>{genre}</strong>
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <input
+                    type="search"
+                    aria-label="Filter genres"
+                    placeholder="Filter genres"
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                  {!genres.some((genre) => genre.toLowerCase().includes(query.trim().toLowerCase())) && (
+                    <p>No matching styles.</p>
+                  )}
+                  <div className="cards genres">
+                    {genres.map(
+                      (genre, i) =>
+                        genre.toLowerCase().includes(query.trim().toLowerCase()) && (
+                          <button
+                            type="button"
+                            key={genre}
+                            style={art(i)}
+                            className="card"
+                            onClick={() => play({ ...t, genre, seed: (t.seed % 2000000000) + 1 })}
+                          >
+                            <Music2 />
+                            <strong>{genre}</strong>
+                          </button>
+                        ),
+                    )}
+                  </div>
+                </>
               )}
               {page === "Settings" && <Settings s={s} />}
             </div>

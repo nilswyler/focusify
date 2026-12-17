@@ -1,7 +1,9 @@
-import {writeFileSync} from "node:fs"
-import {join} from "node:path"
-const folder=process.argv[2]??"samples"
-writeFileSync(join(folder,"index.html"),`<!doctype html>
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
+const folder = process.argv[2] ?? "samples"
+writeFileSync(
+  join(folder, "index.html"),
+  `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>focusify · listening room</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -38,4 +40,5 @@ for(const style of ["Ambient electronic","Deep atmospheric","Cinematic","Minimal
  }
  document.getElementById("rows").append(row)
 }
-</script></main></body></html>`)
+</script></main></body></html>`,
+)
