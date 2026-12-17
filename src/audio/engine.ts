@@ -1,4 +1,3 @@
-import { Headphones } from "./headphones"
 import { genres, type Track } from "../shared/catalog"
 import type { Bank } from "./bank"
 import { bar, type Event, tempo } from "./score"
@@ -24,6 +23,8 @@ class Note {
   sample?: Float32Array
   l: number
   r: number
+  readonly deltaL: number
+  readonly deltaR: number
   constructor(
     readonly e: Event,
     private sr: number,
@@ -43,6 +44,13 @@ class Note {
     this.tail = Math.min(this.length * 0.48, sr * (slow ? 2.3 : bowed ? 0.94 : 0.45))
     this.l = gain * Math.sqrt(1 - pan)
     this.r = gain * Math.sqrt(1 + pan)
+    // Move existing instrument positions out a little. Keep bass and ambience in place.
+    const movable = (n >= 48 && v !== "sub") || v === "brush" || v === "snare"
+    const distance = Math.abs(pan)
+    const spread = movable ? Math.min(distance * 0.18, 0.08, 1 - distance) : 0
+    const wider = pan + Math.sign(pan) * spread
+    this.deltaL = gain * Math.sqrt(1 - wider) - this.l
+    this.deltaR = gain * Math.sqrt(1 + wider) - this.r
     if (v === "harp" || v === "piano" || bowed) {
       const entry = bank(v, n)
       this.sample = entry.samples
@@ -109,7 +117,8 @@ export class Engine {
   private frame: number
   private readonly framesPerBar: number
   private space: Space
-  readonly headphones: Headphones
+  private panBlend: number
+  private readonly panStep: number
   private trem: Tremolo
   private bandL: PresenceBand
   private bandR: PresenceBand
@@ -123,14 +132,15 @@ export class Engine {
     readonly rate: number,
     public pulse: Pulse,
     offset = 0,
-    headphones = true,
+    public wideStereo = true,
   ) {
     const beat = 60 / tempo(track),
       g = genres.indexOf(track.genre)
     this.framesPerBar = rate * beat * 4
     this.barIndex = Math.floor((offset * rate) / this.framesPerBar)
     this.frame = Math.round(this.barIndex * this.framesPerBar)
-    this.headphones = new Headphones(rate, headphones)
+    this.panBlend = Number(wideStereo)
+    this.panStep = 1 / (rate * 0.045)
     this.space = new Space(rate, beat, [0.38, 0.51, 0.39, 0.24, 0.28, 0.18, 0.31, 0.43][g])
     const [low, high] =
       track.mode === "Focus" ? [200, 1000] : track.mode === "Sleep" ? [70, 500] : [120, 850]
@@ -142,6 +152,7 @@ export class Engine {
   }
   render(l: Float32Array, r: Float32Array) {
     let looped = false
+    const width = Number(this.wideStereo)
     for (let i = 0; i < l.length; i++, this.frame++) {
       if (this.frame >= Math.round(this.barIndex * this.framesPerBar)) {
         // Wrap only the score clock. Notes and room tails can ring across the seam.
@@ -160,21 +171,22 @@ export class Engine {
         if (e) this.voices.push(new Note(e, this.rate, this.bank, this.frame + this.track.seed))
       }
       const mod = this.trem.next(this.pulse)
+      if (this.panBlend !== width)
+        this.panBlend += Math.max(-this.panStep, Math.min(this.panStep, width - this.panBlend))
       let a = 0,
         b = 0
       for (let j = this.voices.length - 1; j >= 0; j--) {
         const voice = this.voices[j]
         const x = voice.tick()
-        a += x * voice.l
-        b += x * voice.r
+        a += x * (voice.l + voice.deltaL * this.panBlend)
+        b += x * (voice.r + voice.deltaR * this.panBlend)
         if (voice.age >= voice.length) this.voices.splice(j, 1)
       }
       this.lpL += this.warmth * (a - this.lpL)
       this.lpR += this.warmth * (b - this.lpR)
       this.space.push(this.lpL, this.lpR)
-      this.headphones.push(this.space.left, this.space.right)
-      l[i] = 0.88 * Math.tanh(this.bandL.process(this.headphones.left, mod) * this.makeup)
-      r[i] = 0.88 * Math.tanh(this.bandR.process(this.headphones.right, mod) * this.makeup)
+      l[i] = 0.88 * Math.tanh(this.bandL.process(this.space.left, mod) * this.makeup)
+      r[i] = 0.88 * Math.tanh(this.bandR.process(this.space.right, mod) * this.makeup)
     }
     return looped
   }

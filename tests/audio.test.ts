@@ -50,3 +50,43 @@ test("repeat wraps on the exact score boundary without cutting ringing notes", (
   const free = new Engine(track, bank, rate, { hz: 16, depth: 0.15 }, seconds - 1)
   assert.equal(free.render(new Float32Array(end + 1), new Float32Array(end + 1)), false)
 })
+
+test("wider stereo increases separation gently while preserving level and mono balance", () => {
+  const track = { mode: "Focus", genre: "Ambient electronic", activity: "Deep Work", seed: 704 } as const
+  const render = (wider: boolean) => {
+    const engine = new Engine(track, bank, 24000, { hz: 16, depth: 0.1 }, 0, wider)
+    const left = new Float32Array(24000 * 15),
+      right = left.slice()
+    engine.render(left, right)
+    let mid = 0,
+      side = 0
+    for (let i = 0; i < left.length; i++) {
+      mid += (left[i] + right[i]) ** 2
+      side += (left[i] - right[i]) ** 2
+    }
+    return { mid, side, total: mid + side }
+  }
+  const stereo = render(false),
+    wider = render(true)
+  const change = 10 * Math.log10(wider.side / stereo.side)
+  assert.ok(change > 0.1 && change < 2, String(change))
+  assert.ok(Math.abs(10 * Math.log10(wider.mid / stereo.mid)) < 0.3)
+  assert.ok(Math.abs(10 * Math.log10(wider.total / stereo.total)) < 0.1)
+})
+
+test("switching stereo width ramps sounding notes without restarting them", () => {
+  const track = { mode: "Focus", genre: "Ambient electronic", activity: "Deep Work", seed: 704 } as const
+  const play = (change: boolean) => {
+    const engine = new Engine(track, bank, 24000, { hz: 16, depth: 0 }, 0, false)
+    engine.render(new Float32Array(48000), new Float32Array(48000))
+    engine.wideStereo = change
+    const output = new Float32Array(2400)
+    engine.render(output, output.slice())
+    return output
+  }
+  const original = play(false),
+    changed = play(true)
+  const diff = changed.map((s, i) => Math.abs(s - original[i]))
+  assert.ok(diff[0] < 0.0001)
+  assert.ok(diff.subarray(1100).some((s) => s > 0.001))
+})

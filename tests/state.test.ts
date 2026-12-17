@@ -62,20 +62,27 @@ test("existing profiles keep their data and get instant skips, crossfade survive
     assert.ok(!command.safeParse({ prefs: { crossfadeSeconds: invalid } }).success)
 })
 
-test("headphone space migrates without resetting listening data and persists when disabled", () => {
+test("wider stereo migrates without resetting listening data and persists when disabled", () => {
   const session = restore("")
   const s = restore(
     JSON.stringify({
       ...session,
       position: 320,
-      prefs: { ...session.prefs, volume: 0.4, headphones: undefined },
+      favorites: [session.track],
+      prefs: { ...session.prefs, volume: 0.4, wideStereo: undefined, headphones: true },
     }),
   )
-  assert.equal(s.prefs.headphones, true)
+  assert.equal(s.prefs.wideStereo, true)
   assert.equal(s.position, 320)
+  assert.deepEqual(s.favorites, [session.track])
+  assert.ok(!("headphones" in s.prefs))
+  for (const headphones of [undefined, false]) {
+    const prefs = { ...session.prefs, wideStereo: undefined, headphones }
+    assert.equal(restore(JSON.stringify({ ...session, prefs })).prefs.wideStereo, headphones ?? true)
+  }
   assert.equal(s.prefs.volume, 0.4)
-  apply(s, command.parse({ prefs: { headphones: false } }))
+  apply(s, command.parse({ prefs: { wideStereo: false } }))
   apply(s, command.parse({ prefs: { volume: 0.73 } }))
-  assert.equal(restore(JSON.stringify(s)).prefs.headphones, false)
-  assert.equal(command.safeParse({ prefs: { headphones: "on" } }).success, false)
+  assert.equal(restore(JSON.stringify(s)).prefs.wideStereo, false)
+  assert.equal(command.safeParse({ prefs: { wideStereo: "on" } }).success, false)
 })

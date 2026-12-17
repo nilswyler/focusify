@@ -58,7 +58,7 @@ export async function start() {
       running,
       pulse: sound(s),
       repeat: s.prefs.repeat,
-      headphones: s.prefs.headphones,
+      wideStereo: s.prefs.wideStereo,
       crossfadeSeconds: s.prefs.crossfadeSeconds,
       volume: s.prefs.volume * (s.ducked ? d.volume : 1),
       fade: ducked !== s.ducked ? (s.ducked ? d.out : d.in) : running ? 65 : 160,

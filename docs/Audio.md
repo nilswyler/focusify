@@ -21,7 +21,7 @@ Chords change every two bars. Six-note contours map to changing chord tones. Phr
 
 The hidden renderer loads a local PCM bank into an AudioWorklet. Voices start on integer sample frames. Individual envelopes soften the edges. A tone filter feeds four damped feedback lines with an orthogonal mixing matrix and two cross-channel delays.
 
-Headphone space feeds two differently timed diffusion paths through mirrored [KEMAR ear responses](../ASSETS.md). The direct sound remains present. A pair of high-pass stages keeps sub-bass out of the reflections, and the original bass image narrows slightly. The 128-tap filters model lateral reflections at ±85° at 44.1 kHz. The switch fades the effect in or out without restarting the score. These are generic ear measurements. The perceived direction and distance will vary by listener and hardware.
+Wider stereo adjusts the existing equal-power pan of upper notes, snare and brush by 18%, capped at 0.08 on a −1 to +1 scale. Bass, kick and surf retain their positions. The engine blends the two sets of voice gains over 45 ms when you switch. Both settings share the same room, modulation and master gain. No extra delay or reverb is added.
 
 A continuously running sinusoidal oscillator applies a gain change to a broad band in each channel of the room mix. We use a second-order bandpass, with a single peak at the geometric mean of the band edges. The wet increment is added to the dry signal. Off adds zero and the filter remains warm. Both sides share a phase to keep the stereo image stable. A one-pole smoother handles changes to rate and depth. Style trims and a bounded soft clipper finish the signal path.
 
