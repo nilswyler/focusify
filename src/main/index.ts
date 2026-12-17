@@ -73,19 +73,25 @@ function openMain(settings = false) {
   main.focus()
   if (settings) main.webContents.send("wake")
 }
-function popup() {
+function popup(click?: Electron.Point) {
   if (pop.isVisible()) {
     pop.hide()
     return
   }
   const rect = tray.getBounds()
-  const cursor = screen.getCursorScreenPoint()
+  const cursor = click ?? screen.getCursorScreenPoint()
+  const area = screen.getDisplayNearestPoint(cursor).workArea
+  const valid =
+    rect.width > 0 &&
+    rect.height > 0 &&
+    rect.x >= area.x &&
+    rect.x + rect.width <= area.x + area.width &&
+    rect.x !== area.x
   const anchor =
-    rect.width > 0 && rect.height > 0 && (rect.x !== 0 || rect.y !== 0)
+    valid && (!click || Math.abs(rect.x + rect.width / 2 - cursor.x) <= rect.width)
       ? rect
       : { ...cursor, width: 1, height: 1 }
-  if (isTest) console.log("Placement", rect, anchor)
-  pop.setBounds(placement(anchor, screen.getDisplayMatching(anchor).workArea))
+  pop.setBounds(placement(anchor, area))
   pop.show()
   pop.focus()
 }
@@ -255,7 +261,7 @@ function start() {
   icon.setTemplateImage(true)
   tray = new Tray(icon)
   tray.setToolTip("focusify")
-  tray.on("click", popup)
+  tray.on("click", () => popup(screen.getCursorScreenPoint()))
   tray.on("right-click", () =>
     tray.popUpContextMenu(
       Menu.buildFromTemplate([
