@@ -7,53 +7,92 @@ import { build } from "esbuild"
 import assert from "node:assert/strict"
 const folder = resolve(process.argv[2] || ".listening")
 const read = (name) => readFileSync(join(folder, name), "utf8")
-const records = new Map(
-  read("provenance.jsonl")
-    .trim()
-    .split("\n")
-    .map((s) => JSON.parse(s))
-    .map((a) => [a.file, a]),
-)
-const chamber = {
-  creator: "Versilian Studios · VSCO 2 CE",
-  source: "https://github.com/sgossner/VSCO-2-CE",
-  license: "CC0-1.0",
-}
-const playlist = Array.from({ length: 30 }, (_, index) => {
-  const id = String(index + 1).padStart(2, "0")
-  const {
-    file,
-    title,
-    id: key,
-    style,
-    description,
-    bpm,
-    seconds,
-    wave,
-    used,
-    measurements,
-  } = JSON.parse(read(`media/${id}.json`))
-  assert.equal(file, `media/${id}.mp3`)
-  assert.equal(key, `volume1-${id}`)
-  assert.equal(
-    createHash("sha256")
-      .update(readFileSync(join(folder, file)))
-      .digest("hex"),
-    measurements.sha256,
+function studyPlaylist() {
+  const records = new Map(
+    read("provenance.jsonl")
+      .trim()
+      .split("\n")
+      .map((s) => JSON.parse(s))
+      .map((a) => [a.file, a]),
   )
-  assert.ok(seconds > 60 && Math.abs(measurements.lufs + 19) < 0.35 && measurements.truePeak < -0.9)
-  const sources = new Map()
-  for (const sample of used) {
-    const a = sample.startsWith("chamber/") ? chamber : records.get(sample)
-    assert.ok(a && a.license === "CC0-1.0" && a.source.startsWith("https://"))
-    const who = ["music", "field"].includes(a.kind) ? `${a.title} · ${a.creator}` : a.creator
-    sources.set(a.source, { who, link: a.source })
+  const chamber = {
+    creator: "Versilian Studios · VSCO 2 CE",
+    source: "https://github.com/sgossner/VSCO-2-CE",
+    license: "CC0-1.0",
   }
-  return { file, title, id: key, style, description, bpm, seconds, wave, credits: [...sources.values()] }
-})
-assert.equal(new Set(playlist.map((p) => p.title)).size, 30)
-assert.equal(new Set(playlist.map((p) => p.style)).size, 15)
-for (const [i, p] of playlist.entries()) assert.equal(playlist[i ^ 1].style, p.style)
+  const playlist = Array.from({ length: 30 }, (_, index) => {
+    const id = String(index + 1).padStart(2, "0")
+    const {
+      file,
+      title,
+      id: key,
+      style,
+      description,
+      bpm,
+      seconds,
+      wave,
+      used,
+      measurements,
+    } = JSON.parse(read(`media/${id}.json`))
+    assert.equal(file, `media/${id}.mp3`)
+    assert.equal(key, `volume1-${id}`)
+    assert.equal(
+      createHash("sha256")
+        .update(readFileSync(join(folder, file)))
+        .digest("hex"),
+      measurements.sha256,
+    )
+    assert.ok(seconds > 60 && Math.abs(measurements.lufs + 19) < 0.35 && measurements.truePeak < -0.9)
+    const sources = new Map()
+    for (const sample of used) {
+      const a = sample.startsWith("chamber/") ? chamber : records.get(sample)
+      assert.ok(a && a.license === "CC0-1.0" && a.source.startsWith("https://"))
+      const who = ["music", "field"].includes(a.kind) ? `${a.title} · ${a.creator}` : a.creator
+      sources.set(a.source, { who, link: a.source })
+    }
+    return {
+      file,
+      title,
+      id: key,
+      style,
+      description,
+      bpm,
+      seconds,
+      wave,
+      credits: [...sources.values()],
+    }
+  })
+  assert.equal(new Set(playlist.map((p) => p.title)).size, 30)
+  assert.equal(new Set(playlist.map((p) => p.style)).size, 15)
+  for (const [i, p] of playlist.entries()) assert.equal(playlist[i ^ 1].style, p.style)
+
+  return playlist
+}
+function recordingPlaylist() {
+  const rows = JSON.parse(read("catalog.json"))
+  assert.ok(rows.length > 0)
+  assert.equal(new Set(rows.map((t) => t.id)).size, rows.length)
+  assert.equal(new Set(rows.map((t) => t.sha256)).size, rows.length)
+  return rows.map((t) => {
+    assert.match(t.id, /^[a-z0-9-]+$/)
+    assert.equal(t.file, `media/${t.id}.mp3`)
+    assert.equal(t.kbps, 128)
+    assert.equal(t.license, "CC0-1.0")
+    assert.equal(
+      createHash("sha256")
+        .update(readFileSync(join(folder, t.file)))
+        .digest("hex"),
+      t.sha256,
+    )
+    assert.ok(t.measurements.truePeak < -0.7 && t.seconds > 0 && t.wave.length === 180)
+    const credits = [{ who: t.artist, link: t.source }]
+    if (t.catalog) credits.push({ who: "Catalog entry", link: t.catalog })
+    for (const a of credits) assert.equal(new URL(a.link).protocol, "https:")
+    return { ...t, credits, description: t.moods.join(" · ") }
+  })
+}
+const recordings = process.argv.includes("--recordings")
+const playlist = recordings ? recordingPlaylist() : studyPlaylist()
 const { outputFiles } = await build({
   entryPoints: ["tools/listening/room.tsx"],
   bundle: true,
@@ -93,7 +132,9 @@ writeFileSync(
     .map((t) =>
       [
         `${t.title} · ${t.style}`,
-        "Original arrangement for Focusify.",
+        recordings
+          ? `${t.artist} · Stereo MP3 128 kbps · Level adjusted`
+          : "Original arrangement for Focusify.",
         ...t.credits.map((a) => `CC0 1.0 · ${a.who} · ${a.link}`),
       ].join("\n"),
     )

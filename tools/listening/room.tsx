@@ -31,7 +31,11 @@ type Recording = {
   title: string
   description: string
   style: string
-  bpm: number
+  bpm?: number
+  artist?: string
+  moods?: string[]
+  activities?: string[]
+  kind?: "Music" | "Nature"
   file: string
   seconds: number
   wave: number[]
@@ -39,11 +43,20 @@ type Recording = {
 }
 declare const PLAYLIST: Recording[]
 const tracks = PLAYLIST
-const storageKey = "focusify.listening.1"
+const recordings = Boolean(tracks[0]?.artist)
+const noun = recordings ? "track" : "preview"
+const storageKey = recordings ? "focusify.recordings.1" : "focusify.listening.1"
+const styles = [...new Set(tracks.map((t) => t.style))]
+const moods = [...new Set(tracks.flatMap((t) => t.moods ?? []))].sort()
+function matchesActivity(t: Recording, mode: string) {
+  return !mode || t.activities?.includes(mode)
+}
 type Reaction = { stars: number; note: string }
 type Ratings = Record<string, Reaction>
 const empty: Reaction = { stars: 0, note: "" }
-const filters = ["All", "Unrated", "Rated", "Top rated"]
+const filters = recordings
+  ? ["All", "Unrated", "Rated", "Top rated", "30+ min"]
+  : ["All", "Unrated", "Rated", "Top rated"]
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`
 function clean(raw: unknown) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid ratings")
@@ -83,7 +96,10 @@ const colors = [
 ]
 function Cover({ i, big = false }: { i: number; big?: boolean }) {
   return (
-    <div className={big ? "cover big" : "cover"} style={{ filter: `hue-rotate(${colors[i]}deg)` }}>
+    <div
+      className={big ? "cover big" : "cover"}
+      style={{ filter: `hue-rotate(${colors[i % colors.length]}deg)` }}
+    >
       <Artwork size={big ? "hero" : "thumb"} track={demo[i]} />
     </div>
   )
@@ -96,6 +112,9 @@ function Room() {
   const [position, setPosition] = useState(0)
   const [repeat, setRepeat] = useState(false)
   const [volume, setVolume] = useState(0.65)
+  const [style, setStyle] = useState("")
+  const [mood, setMood] = useState("")
+  const [activity, setActivity] = useState("")
   const [tab, setTab] = useState(0)
   const [search, find] = useState("")
   const [hover, preview] = useState(0)
@@ -110,16 +129,27 @@ function Room() {
   const track = tracks[selected]
   const rating = ratings[track.id] ?? empty
   const total = Object.values(ratings).filter((x) => x.stars > 0).length
+  const matchesSearch = (t: Recording) =>
+    `${t.style} ${t.title} ${t.artist ?? ""} ${t.moods?.join(" ") ?? ""}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase())
+  const inScope = (t: Recording) =>
+    (!style || t.style === style || t.kind === style) &&
+    (!mood || t.moods?.includes(mood)) &&
+    matchesActivity(t, activity) &&
+    matchesSearch(t) &&
+    (tab !== 4 || t.seconds >= 1800)
   const choices = tracks
     .map((_, i) => i)
     .filter((i) => {
       const t = tracks[i],
         v = ratings[t.id]?.stars || 0
-      return (
-        [true, !v, v > 0, v >= 4][tab] &&
-        `${t.style} ${t.title}`.toLowerCase().includes(search.trim().toLowerCase())
-      )
+      return inScope(t) && [true, !v, v > 0, v >= 4, true][tab]
     })
+  const remaining = tracks.flatMap((t, i) => {
+    if (i === selected || ratings[t.id]?.stars || (recordings && !inScope(t))) return []
+    return [i]
+  })
   const store = (value: Ratings) => {
     setRatings(value)
     try {
@@ -212,7 +242,7 @@ function Room() {
       else if (e.key === "ArrowRight") step(1)
       else if (e.key === "ArrowLeft") step(-1)
       else if (e.key === "Tab") return
-      else if (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "b")
+      else if (!recordings && (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "b"))
         go(selected - (selected % 2) + Number(e.key.toLowerCase() === "b"), true, true)
       else if (e.key.toLowerCase() === "r") setRepeat(!repeat)
       else return
@@ -230,6 +260,10 @@ function Room() {
         title: t.title,
         style: t.style,
         bpm: t.bpm,
+        artist: t.artist,
+        moods: t.moods,
+        activities: t.activities,
+        kind: t.kind,
         ...(ratings[t.id] || empty),
       })),
     }
@@ -237,7 +271,7 @@ function Room() {
     download.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     )
-    download.download = "focusify-ratings.json"
+    download.download = recordings ? "focusify-recording-ratings.json" : "focusify-ratings.json"
     download.click()
     setTimeout(() => URL.revokeObjectURL(download.href), 5000)
   }
@@ -289,14 +323,16 @@ function Room() {
       <header>
         <div className="logo">
           <Brand />
-          <span>Listening room</span>
+          <span>{recordings ? "Recordings" : "Listening room"}</span>
         </div>
         <div className="tools">
           <div className="progress">
             <div>
-              <i style={{ width: `${(total / 30) * 100}%` }} />
+              <i style={{ width: `${(total / tracks.length) * 100}%` }} />
             </div>
-            <span>{total} / 30 rated</span>
+            <span>
+              {total} / {tracks.length} rated
+            </span>
           </div>
           <button
             type="button"
@@ -319,7 +355,9 @@ function Room() {
           <div className="stage">
             <Cover i={selected} big />
             <div className="stagebar">
-              <span>{String(selected + 1).padStart(2, "0")} / 30</span>
+              <span>
+                {String(selected + 1).padStart(2, "0")} / {tracks.length}
+              </span>
               <button
                 type="button"
                 title="Track credits"
@@ -334,19 +372,37 @@ function Room() {
             <div className="title">
               <div>
                 <div className="genre">
-                  {track.style} · {track.bpm} BPM
+                  {track.style} · {track.artist ?? `${track.bpm} BPM`}
                 </div>
-                <h1>{track.title}</h1>
+                <h1 className={track.title.length > 19 ? "longtitle" : ""} title={track.title}>
+                  {track.title}
+                </h1>
               </div>
-              <button
-                type="button"
-                className="swap"
-                title="Switch arrangement at the same position"
-                onClick={() => go(selected ^ 1, true, true)}
-              >
-                <ArrowRightLeft size={16} />
-                Try {selected % 2 ? "A" : "B"}
-              </button>
+              {recordings ? (
+                <button
+                  type="button"
+                  className="swap"
+                  title="Jump to the middle"
+                  onClick={() => {
+                    if (player.current) {
+                      player.current.currentTime = track.seconds / 2
+                      play()
+                    }
+                  }}
+                >
+                  Midpoint
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="swap"
+                  title="Switch arrangement at the same position"
+                  onClick={() => go(selected ^ 1, true, true)}
+                >
+                  <ArrowRightLeft size={16} />
+                  Try {selected % 2 ? "A" : "B"}
+                </button>
+              )}
             </div>
             <div className="wave">
               {track.wave.map((v, i) => (
@@ -379,15 +435,15 @@ function Room() {
                 type="button"
                 className="soft"
                 aria-pressed={repeat}
-                aria-label="Repeat preview"
-                title="Repeat preview"
+                aria-label={`Repeat ${noun}`}
+                title={`Repeat ${noun}`}
                 onClick={() => setRepeat(!repeat)}
               >
                 <Repeat1 size={21} />
               </button>
               <button
                 type="button"
-                aria-label="Previous preview"
+                aria-label={`Previous ${noun}`}
                 disabled={!choices.length}
                 onClick={() => step(-1)}
               >
@@ -407,7 +463,7 @@ function Room() {
               </button>
               <button
                 type="button"
-                aria-label="Next preview"
+                aria-label={`Next ${noun}`}
                 disabled={!choices.length}
                 onClick={() => step(1)}
               >
@@ -490,24 +546,23 @@ function Room() {
                 </button>
                 <button
                   type="button"
-                  disabled={total === 30 || (total === 29 && !rating.stars)}
+                  disabled={!remaining.length}
                   onClick={() => {
-                    const i = tracks.findIndex((t, i) => i > selected && !ratings[t.id]?.stars)
-                    const next = i >= 0 ? i : tracks.findIndex((t) => !ratings[t.id]?.stars)
-                    if (next !== selected) go(next)
+                    const next = remaining.find((i) => i > selected) ?? remaining[0]
+                    if (next !== undefined) go(next)
                   }}
                 >
-                  {total === 30 ? "All rated" : "Next unrated"} <ChevronRight size={15} />
+                  {total === tracks.length ? "All rated" : "Next unrated"} <ChevronRight size={15} />
                 </button>
               </div>
             </section>
           </div>
           <button type="button" className="library" onClick={() => setLibrary(true)}>
             <ListMusic size={18} />
-            Browse all previews
+            Browse all {noun}s
           </button>
         </section>
-        <section className="list panel">
+        <section className={recordings ? "list panel recordings" : "list panel"}>
           <div className="listhead">
             <div>
               <button
@@ -518,8 +573,12 @@ function Room() {
               >
                 <ArrowLeft />
               </button>
-              <h2>Previews</h2>
-              <span>15 styles</span>
+              <h2>{recordings ? "Library" : "Previews"}</h2>
+              <span>
+                {recordings
+                  ? `${choices.length} ${choices.length === 1 ? "track" : "tracks"}`
+                  : `${styles.length} styles`}
+              </span>
             </div>
             <div className="search">
               <Search size={16} />
@@ -535,6 +594,61 @@ function Room() {
               />
             </div>
           </div>
+          {recordings && (
+            <div className="facets">
+              <select
+                aria-label="Activity"
+                value={activity}
+                onChange={(e) => {
+                  setActivity(e.target.value)
+                  setStyle("")
+                  queue.current?.scrollTo(0, 0)
+                }}
+              >
+                <option value="">All activities</option>
+                {["Focus", "Relax", "Sleep", "Meditate"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Style"
+                value={style}
+                onChange={(e) => {
+                  setStyle(e.target.value)
+                  queue.current?.scrollTo(0, 0)
+                }}
+              >
+                <option value="">All styles</option>
+                {["Music", "Nature"].map((kind) => (
+                  <optgroup key={kind} label={kind}>
+                    <option value={kind}>All {kind.toLowerCase()}</option>
+                    {styles
+                      .filter((x) =>
+                        tracks.some(
+                          (t) => t.kind === kind && t.style === x && matchesActivity(t, activity),
+                        ),
+                      )
+                      .map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+              <select
+                aria-label="Mood"
+                value={mood}
+                onChange={(e) => {
+                  setMood(e.target.value)
+                  queue.current?.scrollTo(0, 0)
+                }}
+              >
+                <option value="">All moods</option>
+                {moods.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <nav>
             {filters.map((label, i) => (
               <button
@@ -576,7 +690,7 @@ function Room() {
                     <div className="text">
                       <strong>{t.title}</strong>
                       <small>
-                        {t.bpm} BPM · {clock(t.seconds)}
+                        {t.artist ?? `${t.bpm} BPM`} · {clock(t.seconds)}
                       </small>
                     </div>
                     {current && (
@@ -592,7 +706,7 @@ function Room() {
                         <Star size={14} fill="currentColor" />
                         {r.stars}
                       </span>
-                    ) : (
+                    ) : recordings ? null : (
                       <span className="letter">{i % 2 ? "B" : "A"}</span>
                     )}
                   </button>
@@ -603,10 +717,10 @@ function Room() {
               <div className="empty">
                 <Music2 />
                 <b>
-                  {search
+                  {search || mood || style || activity || tab === 4
                     ? "No matches"
                     : tab === 1
-                      ? "All previews rated"
+                      ? `All ${noun}s rated`
                       : tab === 3
                         ? "Your 4 and 5 star picks will appear here"
                         : "Rate a track to see it here"}
@@ -615,6 +729,9 @@ function Room() {
                   type="button"
                   onClick={() => {
                     setTab(0)
+                    setStyle("")
+                    setMood("")
+                    setActivity("")
                     find("")
                   }}
                 >
@@ -649,16 +766,19 @@ function Room() {
           {modal === "sources" ? (
             <>
               <div className="genre">
-                {track.style} · {track.bpm} BPM
+                {track.style} · {track.artist ?? `${track.bpm} BPM`}
               </div>
               <h2>{track.title}</h2>
               <p>{track.description}</p>
               <h3>Music credits</h3>
               <p>
-                Original arrangement for Focusify.
-                {track.credits.length
-                  ? " Includes material shared under CC0."
-                  : " All sounds synthesized for this piece."}
+                {recordings
+                  ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
+                  : "Original arrangement for Focusify."}
+                {!recordings &&
+                  (track.credits.length
+                    ? " Includes material shared under CC0."
+                    : " All sounds synthesized for this piece.")}
               </p>
               {track.credits.map((a) => (
                 <a key={a.link} target="_blank" rel="noreferrer" href={a.link}>
@@ -671,11 +791,11 @@ function Room() {
               <h2>Keyboard shortcuts</h2>
               {[
                 ["Space", "Play or pause"],
-                ["← →", "Previous or next preview"],
-                ["A / B", "Compare at the same time"],
+                ["← →", `Previous or next ${noun}`],
+                ...(recordings ? [] : [["A / B", "Compare at the same time"]]),
                 ["1 – 5", "Rate this track"],
                 ["0", "Clear rating"],
-                ["R", "Repeat preview"],
+                ["R", `Repeat ${noun}`],
               ].map(([key, label]) => (
                 <div className="hint" key={key}>
                   <b>{label}</b>
@@ -687,7 +807,7 @@ function Room() {
             <>
               <h2>Your ratings</h2>
               <p>
-                {total} of 30 rated.{" "}
+                {total} of {tracks.length} rated.{" "}
                 {persist
                   ? "Ratings and notes are saved in this browser on this Mac."
                   : "Browser storage is unavailable. Export your ratings before closing."}{" "}

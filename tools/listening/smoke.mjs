@@ -6,6 +6,9 @@ import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
 const work = resolve(process.argv[2] || ".listening")
+const library = process.argv.includes("--recordings")
+  ? JSON.parse(await readFile(join(work, "catalog.json"), "utf8"))
+  : null
 const screenshot = async (name) => {
   if (!process.env.ROOM_SCREENSHOTS) return
   await mkdir(join(work, "qa"), { recursive: true })
@@ -44,16 +47,114 @@ async function playing(i, at = 0) {
         a.currentSrc.endsWith(file) &&
         a.readyState >= 2 &&
         !a.paused &&
-        a.duration > 60 &&
+        a.duration > 0 &&
         a.currentTime > at
       )
     },
-    { file: `/${String(i).padStart(2, "0")}.mp3`, at },
+    { file: library ? library[i - 1].file : `/${String(i).padStart(2, "0")}.mp3`, at },
   )
   await expect(button("Pause")).toBeVisible()
 }
 try {
   await page.goto(pathToFileURL(join(work, "index.html")).href)
+  if (library) await checkLibrary(library)
+  else await checkStudy()
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}
+
+async function checkLibrary(rows) {
+  const count = rows.length
+  await expect(queue).toHaveCount(count)
+  await expect(progress).toContainText(`0 / ${count}`)
+  await expect(audio).toHaveJSProperty("paused", true)
+  await page.evaluate(() => document.fonts.ready)
+  await screenshot("desktop")
+  const by = (name) => page.getByLabel(name, { exact: true })
+  for (const [name, field] of [
+    ["Activity", "activities"],
+    ["Style", "style"],
+    ["Mood", "moods"],
+  ]) {
+    for (const label of new Set(rows.flatMap((t) => t[field]))) {
+      await by(name).selectOption({ label })
+      const matches = rows.filter((t) =>
+        name === "Style" ? t.style === label : t[field].includes(label),
+      )
+      await expect(queue).toHaveCount(matches.length)
+      assert.deepEqual(
+        await queue.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label"))),
+        matches.map((t) => t.title),
+      )
+      if (name === "Activity")
+        await expect(by("Style").locator("optgroup option:not([value])")).toHaveCount(
+          new Set(matches.map((t) => t.style)).size,
+        )
+    }
+    await by(name).selectOption("")
+  }
+  await button("30+ min").click()
+  await expect(queue).toHaveCount(rows.filter((t) => t.seconds >= 1800).length)
+  await button("All").click()
+  await button("Midpoint").click()
+  await playing(1, rows[0].seconds / 2 - 0.3)
+  await page.keyboard.press("Space")
+  await expect(audio).toHaveJSProperty("paused", true)
+  await button("Rate 4 stars").click()
+  await notes.fill("Keep this bass line")
+  await page.reload()
+  await expect(notes).toHaveValue("Keep this bass line")
+  await expect(button("Rate 4 stars")).toHaveAttribute("aria-pressed", "true")
+  await button("Top rated").click()
+  await expect(queue).toHaveCount(1)
+  await button("Ratings").click()
+  const [dl] = await Promise.all([page.waitForEvent("download"), button("Export ratings").click()])
+  const file = await dl.path()
+  const saved = JSON.parse(await readFile(file, "utf8"))
+  assert.equal(saved.collection, "focusify.recordings.1")
+  assert.equal(saved.tracks[0].artist, rows[0].artist)
+  assert.equal(saved.tracks[0].stars, 4)
+  assert.equal(saved.tracks.length, count)
+  await button("Close").click()
+  await button("Clear rating").click()
+  await expect(queue).toHaveCount(0)
+  await button("Ratings").click()
+  await page.locator('input[type="file"]').setInputFiles(file)
+  await button("Replace feedback").click()
+  await expect(queue).toHaveCount(1)
+  await button("All").click()
+  await button("Track credits").click()
+  await expect(page.getByRole("dialog")).toContainText(rows[0].artist)
+  await page.keyboard.press("Escape")
+  await page.setViewportSize({ width: 1100, height: 700 })
+  for (const [i, t] of rows.entries()) {
+    await queue.nth(i).click()
+    await playing(i + 1)
+    await expect(title).toHaveText(t.title)
+    assert(Math.abs((await audio.evaluate((a) => a.duration)) - t.seconds) < 0.25)
+    await expect(button("Next unrated")).toBeInViewport({ ratio: 1 })
+    if (t.title === rows.reduce((a, b) => (a.title.length > b.title.length ? a : b)).title)
+      await screenshot("long")
+  }
+  await button("Pause").click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(button("Browse all tracks")).toBeInViewport({ ratio: 1 })
+  await screenshot("mobile")
+  await button("Browse all tracks").click()
+  await expect(queue.first()).toBeVisible()
+  await screenshot("browse")
+  await by("Search").fill(rows[0].artist)
+  await queue.first().click()
+  if (count > 1) await playing(1)
+  await expect(title).toHaveText(rows[0].title)
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  console.log(
+    `Passed offline playback and duration checks for ${count} recordings, filters, midpoint seek, ratings, notes, export, restore and narrow layouts.`,
+  )
+}
+
+async function checkStudy() {
   await expect(queue).toHaveCount(30)
   await expect(page.locator(".queue h3")).toHaveCount(15)
   await expect(audio).toHaveCount(1)
@@ -155,10 +256,7 @@ try {
   await queue.first().click()
   await playing(1)
   await expect(button("Rate 4 stars")).toBeVisible()
-  assert.deepEqual(errors, [])
   console.log(
     "Offline playback passed for all 30 tracks. Pair switching, seek, advance, repeat, ratings, filters, notes, restore, export, import and narrow layouts passed.",
   )
-} finally {
-  await browser.close()
 }

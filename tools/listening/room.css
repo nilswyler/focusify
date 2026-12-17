@@ -884,3 +884,58 @@ dialog a {
     transition: none;
   }
 }
+
+.facets {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin: 17px var(--edge) 0;
+}
+.facets select {
+  min-width: 0;
+  width: 100%;
+  border: none;
+  padding: 9px 10px;
+  color: #294467;
+  background-color: #f1f5fb;
+  border-radius: 13px;
+  font:
+    730 13px Nunito,
+    sans-serif;
+  cursor: pointer;
+}
+.recordings nav {
+  margin-top: 11px;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.recordings nav button {
+  padding-inline: clamp(6px, 0.95vw, 14px);
+}
+h1.longtitle {
+  font-size: clamp(22px, 2.1vw, 30px);
+  letter-spacing: -0.8px;
+}
+.text {
+  min-width: 0;
+}
+.text strong,
+.text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 925px) {
+  .facets {
+    gap: 4px;
+  }
+  .facets select {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
+  .recordings nav button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}
