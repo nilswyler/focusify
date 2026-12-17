@@ -1,0 +1,13 @@
+node_modules/
+dist/
+release/
+build/
+samples/
+*.wav
+*.mp3
+*.m4a
+.DS_Store
+*.log
+.env*
+*.pem
+*.p12
