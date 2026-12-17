@@ -125,3 +125,74 @@ class ReviewTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 read_ratings(dict(data, tracks=[items[0], invalid]), previews)
+
+
+class RecordingTests(unittest.TestCase):
+    def test_allowlist(self):
+        import recordings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "original.flac"
+            source.write_bytes(b"fixture")
+            item = {
+                "id": "one",
+                "artist": "Test",
+                "title": "Track",
+                "style": "Piano",
+                "kind": "Music",
+                "source": "https://example.org/music",
+                "moods": ["Calm"],
+                "original": source.name,
+                "license": "CC0-1.0",
+                "sha256": recordings.digest(source),
+            }
+            recordings.validate([item], root)
+            for patch in [
+                {"license": "NC"},
+                {"source": "file:///local"},
+                {"id": "../escape"},
+                {"sha256": "bad"},
+                {"original": "../bad"},
+            ]:
+                with self.assertRaises(ValueError):
+                    recordings.validate([{**item, **patch}], root)
+            with self.assertRaises(ValueError):
+                recordings.validate([item, dict(item, id="two")], root)
+
+    def test_searchable_output(self):
+        import sqlite3
+
+        import recordings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = [
+                {
+                    "id": "key",
+                    "artist": "Artist",
+                    "title": "Title",
+                    "kind": "Music",
+                    "style": "Piano",
+                    "seconds": 1800,
+                    "kbps": 128,
+                    "file": "media/key.mp3",
+                    "source": "https://example.org/",
+                    "sourceSha256": "hash1",
+                    "sha256": "hash2",
+                    "license": "CC0-1.0",
+                    "moods": ["Calm", "Chill"],
+                }
+            ]
+            recordings.index(root, rows)
+            db = sqlite3.connect(root / "catalog.sqlite")
+            try:
+                self.assertEqual(
+                    [("Artist", 128)],
+                    db.execute(
+                        "SELECT artist,kbps FROM tracks JOIN moods USING(id) WHERE mood='Calm'"
+                    ).fetchall(),
+                )
+            finally:
+                db.close()
+            self.assertIn("media/key.mp3", (root / "Focusify.m3u8").read_text())
