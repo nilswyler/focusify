@@ -1,4 +1,5 @@
-import { createCanvas } from "@napi-rs/canvas"
+import { createCanvas, Path2D } from "@napi-rs/canvas"
+import markPaths from "../art/mark.json" with { type: "json" }
 import { mkdirSync, writeFileSync } from "node:fs"
 
 // Each style has its own shade of sky and a family of curves within it.
@@ -68,19 +69,13 @@ for (const [id, [blue, cyan, sky]] of skies.entries()) {
 }
 
 // Draw the Dock icon at its largest native size. A continuous bevel around
-// the tile catches the same upper-left light as the raised ceramic bars.
+// the tile catches the same upper-left light as the folded letterform.
 const icon = createCanvas(1024, 1024)
 const c = icon.getContext("2d")
 function tile(inset) {
   const side = 850 - inset * 2
   c.beginPath()
   c.roundRect(87 + inset, 87 + inset, side, side, 198 - inset)
-}
-function capsule(x, y, width, height, fill) {
-  c.beginPath()
-  c.roundRect(x - width / 2, y - height / 2, width, height, width / 2)
-  c.fillStyle = fill
-  c.fill()
 }
 function shadow(x, y, radius, color, paint) {
   c.save()
@@ -162,75 +157,79 @@ c.strokeStyle = linear(329, 134, 745, 871, [
 c.lineWidth = 4
 c.stroke()
 
-const heights = [134, 322, 502, 336, 154]
-for (const [i, height] of heights.entries()) {
-  const x = 252 + i * 130
-  const bottom = 498 + height / 2
-  const paint = () => capsule(x, 517, 90, height, "#9cc6ff")
-  shadow(7, 24, 29, "#00107bbe", paint)
-  shadow(3, 8, 9, "#001d9b98", paint)
-  capsule(
-    x,
-    515,
-    92,
-    height + 3,
-    linear(x - 45, 0, x + 45, 0, [
-      [0, "#ddfaff"],
-      [0.26, "#8ac5ff"],
-      [0.67, "#5687f8"],
-      [1, "#9ccaff"],
-    ]),
-  )
-  capsule(
-    x,
-    503,
-    92,
-    height + 5,
-    linear(x - 44, 0, x + 44, 0, [
-      [0, "#d3f4ff"],
-      [0.15, "#ffffff"],
-      [0.7, "#e7f8ff"],
-      [1, "#92b9ff"],
-    ]),
-  )
-  capsule(
-    x,
-    498,
-    91,
-    height,
-    linear(x - 6, 498 - height / 2, x + 6, bottom, [
-      [0, "#ffffff"],
-      [0.11, "#f5ffff99"],
-      [0.6, "#e5f2ff2b"],
-      [0.86, "#c1dfff5a"],
-      [1, "#709dffaf"],
-    ]),
-  )
-  capsule(
-    x - 3,
-    495,
-    86,
-    height - 3,
-    linear(x, 498 - height / 2, x, bottom, [
-      [0, "#ffffffef"],
-      [0.14, "#ffffff00"],
-      [0.85, "#ffffff00"],
-      [1, "#d9f2ff90"],
-    ]),
-  )
+const stem = new Path2D(markPaths.stem)
+const cross = new Path2D(markPaths.cross)
+const mark = new Path2D()
+mark.addPath(stem)
+mark.addPath(cross)
+c.translate(512, 502)
+c.scale(5.25, 5.25)
+c.translate(-64, -64)
+c.fillStyle = "#0d47d3"
+shadow(7, 26, 36, "#000867ae", () => c.fill(mark))
+shadow(1, 7, 12, "#021e988e", () => c.fill(mark))
+// The hooked ends turn away from the light. Give the ribbon a curved lip
+// and a soft contact shadow where the stroke crosses the stem.
+for (let i = 8; i > 0; i--) {
+  c.save()
+  c.translate(0, i / 2)
+  c.fillStyle = linear(6, 60, 122, 80, [
+    [0, "#4e81f4"],
+    [0.28, "#b6eaff"],
+    [0.62, "#6085ea"],
+    [1, "#81d7ff"],
+  ])
+  c.fill(mark)
+  c.restore()
 }
+c.fillStyle = linear(70, 6, 54, 122, [
+  [0, "white"],
+  [0.23, "#e4fcff"],
+  [0.49, "#88b4f9"],
+  [0.55, "#5085e7"],
+  [0.77, "#f1faff"],
+  [1, "#c6edff"],
+])
+c.fill(stem)
+c.save()
+c.clip(stem)
+const top = new Path2D("M54 42 Q72 -4 101 39 L133 34 L121 -2 L54 -3Z")
+c.fillStyle = linear(95, 8, 85, 37, [
+  [0, "#ffffff"],
+  [0.43, "#f5fbff"],
+  [1, "#7fbbfa"],
+])
+c.fill(top)
+const base = new Path2D("M 68 80 C 58 114 34 116 13 97 L 0 91 L 0 128 L 64 128 Z")
+c.fillStyle = linear(35, 97, 28, 122, [
+  [0, "#94cfff"],
+  [0.65, "#e5ffff"],
+  [1, "#ffffff"],
+])
+c.fill(base)
+c.fillStyle = "#153397"
+shadow(2, 13, 24, "#133689ac", () => c.fill(cross))
+c.restore()
+c.strokeStyle = "#ffffffad"
+c.lineWidth = 0.65
+c.stroke(stem)
+c.fillStyle = linear(30, 43, 95, 80, [
+  [0, "#bcfaff"],
+  [0.28, "#ffffff"],
+  [0.68, "#e3f9ff"],
+  [1, "#a9dbff"],
+])
+c.fill(cross)
+c.strokeStyle = "#ffffff"
+c.stroke(cross)
 mkdirSync("art", { recursive: true })
 writeFileSync("art/Icon.png", icon.toBuffer("image/png"))
 
-// A template image needs a clean silhouette in both menu bar appearances.
-const mark = createCanvas(36, 36),
-  pen = mark.getContext("2d")
-pen.lineCap = "round"
-pen.lineWidth = 4
-for (const [i, height] of [4, 14, 24, 16, 5].entries()) {
-  pen.beginPath()
-  pen.moveTo(4 + i * 7, 18 - height / 2)
-  pen.lineTo(4 + i * 7, 18 + height / 2)
-  pen.stroke()
-}
-writeFileSync("public/markTemplate@2x.png", mark.toBuffer("image/png"))
+// Match the exact outline in the AppKit template and renderer wordmark.
+const template = createCanvas(36, 36),
+  pen = template.getContext("2d")
+pen.scale(36 / 128, 36 / 128)
+pen.fillStyle = "black"
+pen.fill(stem)
+pen.fill(cross)
+writeFileSync("public/markTemplate@2x.png", template.toBuffer("image/png"))

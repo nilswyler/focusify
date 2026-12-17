@@ -46,6 +46,7 @@ import "./style.css"
 import { activities, genres, levels, modes, title, type Mode, type Track } from "../shared/catalog"
 import { phase, clock, same, streak, type State } from "../shared/state"
 import { change, Choice, dispatch, Icon, Sheet } from "./controls"
+import { Brand } from "./brand"
 import { Settings } from "./settings"
 const compact = location.hash === "#popup"
 const pages = ["Start", "Library", "Explore", "Settings"] as const
@@ -256,7 +257,7 @@ function App({ s }: { s: State }) {
                   : "Ready to play"}
           </span>
         )}
-        {compact && <strong>focusify</strong>}
+        {compact && <Brand />}
         <div className="row">
           {compact ? (
             <Icon label="Full window" click={() => dispatch("show")}>
@@ -374,9 +375,7 @@ function App({ s }: { s: State }) {
           <section className="browse" data-page={page}>
             {!compact && (
               <header>
-                <strong>
-                  <AudioLines /> focusify
-                </strong>
+                <Brand />
                 <div className="counter">
                   {p.streak && (
                     <>
