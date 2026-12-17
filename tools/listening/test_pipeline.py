@@ -201,3 +201,45 @@ class RecordingTests(unittest.TestCase):
             finally:
                 db.close()
             self.assertIn("media/key.mp3", (root / "Focusify.m3u8").read_text())
+
+    def test_private_files_stay_out_and_changed_audio_fails(self):
+        import zipfile
+
+        import pack
+        import recordings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ["index.html", "CREDITS.txt", "LICENSES.txt", "ratings.json"]:
+                (root / name).write_text("fixture")
+            (root / "media").mkdir()
+            audio = root / "media/key.mp3"
+            audio.write_bytes(b"fixture")
+            item = {
+                "id": "key",
+                "artist": "Artist",
+                "title": "Title",
+                "kind": "Music",
+                "style": "Piano",
+                "seconds": 1800,
+                "kbps": 128,
+                "file": "media/key.mp3",
+                "source": "https://example.org/",
+                "sourceSha256": "hash1",
+                "sha256": recordings.digest(audio),
+                "license": "CC0-1.0",
+                "moods": ["Calm"],
+                "activities": ["Focus"],
+            }
+            recordings.index(root, [item])
+            archive = root / "test.zip"
+            pack.pack(root, archive, True)
+            with zipfile.ZipFile(archive) as z:
+                self.assertEqual(len(z.namelist()), 7)
+                self.assertFalse(any("ratings" in n for n in z.namelist()))
+                self.assertEqual(
+                    z.read("Focusify Recordings/media/key.mp3"), audio.read_bytes()
+                )
+            audio.write_bytes(b"other")
+            with self.assertRaises(ValueError):
+                pack.pack(root, root / "other.zip", True)
