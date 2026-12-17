@@ -14,7 +14,7 @@ Use `npm run smoke` on a logged-in macOS desktop. It opens a temporary profile, 
 
 ```sh
 npm run package
-hdiutil verify release/focusify-0.1.1-arm64.dmg
+hdiutil verify release/focusify-0.1.2-arm64.dmg
 codesign --verify --deep --strict release/focusify-darwin-arm64/focusify.app
 ```
 
@@ -26,7 +26,7 @@ The packaging script stages compiled content only. It builds a conventional ICNS
 - `src/shared` contains the catalog, state transitions, runtime validators and preload contract. IPC checks the sender and main frame. The sandboxed pages use an allowlisted local protocol and a restrictive content security policy. Permission requests, navigation and window creation are denied.
 - `native/MenuBar.swift` hosts the AppKit status item. It receives just the optional timer and playback flag, sends a fixed set of actions and exits when the application closes its pipe. Set `FOCUSIFY_MENU_DIAGNOSTICS=1` to log the status item’s frame and visibility at startup.
 - `native/Activity.swift` polls Core Audio process objects at 5 Hz. It excludes children of the host by following parent PIDs and reads output state without a tap. Lists are transient. The supervisor retries on failure, resets on wake and releases attenuation if the helper disappears.
-- `src/ui` shares the React controls across both surfaces. Run `node scripts/art.mjs` to regenerate original artwork. Keep the sample license and bank index with the PCM.
+- `src/ui` shares the React controls across both surfaces. The player draws a seeded three-dimensional mesh for each track, then reuses its raster while the music plays. Run `node scripts/art.mjs` to rebuild the Dock icon and macOS menu template from the same headphone paths used by the UI. Keep the sample license and bank index with the PCM.
 - `src/audio` and `scripts/render.ts` share the same deterministic score and DSP. [Audio notes](Audio.md) cover analysis and render options.
 
 ## Release checks

@@ -1,6 +1,6 @@
 {
   "name": "focusify",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Offline generative music for macOS",
   "main": "dist/main/index.cjs",
   "scripts": {
