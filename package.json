@@ -1,0 +1,49 @@
+{
+  "name": "focusify",
+  "version": "0.1.0",
+  "description": "Offline generative music for macOS",
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "typecheck": "tsc",
+    "test": "tsx --test tests/*.test.ts",
+    "build": "vite build && node scripts/build.mjs && npm run native",
+    "native": "mkdir -p dist/bin && swiftc -O -target arm64-apple-macosx14.2 native/Activity.swift -o dist/bin/activity",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "start": "npm run build && electron .",
+    "package": "npm run check && node scripts/package.mjs",
+    "render": "tsx scripts/render.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nilswyler/focusify.git"
+  },
+  "keywords": [],
+  "author": "Focusify contributors",
+  "license": "MIT",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/nilswyler/focusify/issues"
+  },
+  "homepage": "https://github.com/nilswyler/focusify#readme",
+  "productName": "Focusify",
+  "private": true,
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@electron/packager": "^20.3.1",
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.1",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^8.4.4"
+  }
+}
