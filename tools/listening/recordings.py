@@ -20,6 +20,15 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def labels(values):
+    return (
+        isinstance(values, list)
+        and bool(values)
+        and all(isinstance(s, str) and s.strip() and s.isprintable() for s in values)
+        and len(set(values)) == len(values)
+    )
+
+
 def validate(rows, folder):
     if not isinstance(rows, list) or not rows:
         raise ValueError("Empty selection")
@@ -33,9 +42,12 @@ def validate(rows, folder):
             or row["sha256"] in hashes
             or row["license"] != "CC0-1.0"
             or row["kind"] not in ("Music", "Nature")
+            or not labels(row["moods"])
+            or not labels(row["activities"])
+            or not set(row["activities"]) <= {"Focus", "Relax", "Sleep", "Meditate"}
             or not all(
                 isinstance(s, str) and s.strip() and s.isprintable()
-                for s in [row["title"], row["artist"], row["style"], *row["moods"]]
+                for s in [row["title"], row["artist"], row["style"]]
             )
         ):
             raise ValueError(f"Check metadata, rights or duplicate audio for {key}")
@@ -134,6 +146,7 @@ def encode(row, src, output):
             "source",
             "license",
             "moods",
+            "activities",
         )
     }
     if "catalog" in row:
@@ -221,6 +234,9 @@ def index(output, tracks):
                 db.execute(
                     "CREATE TABLE moods(id TEXT REFERENCES tracks(id), mood TEXT, PRIMARY KEY(id,mood))"
                 )
+                db.execute(
+                    "CREATE TABLE activities(id TEXT REFERENCES tracks(id), activity TEXT, PRIMARY KEY(id,activity))"
+                )
                 db.executemany(
                     "INSERT INTO tracks VALUES(:id,:title,:artist,:style,:kind,:seconds,:kbps,:file,:license,:source,:sourceSha256,:sha256)",
                     tracks,
@@ -228,6 +244,10 @@ def index(output, tracks):
                 db.executemany(
                     "INSERT INTO moods VALUES(?,?)",
                     [(r["id"], m) for r in tracks for m in r["moods"]],
+                )
+                db.executemany(
+                    "INSERT INTO activities VALUES(?,?)",
+                    [(r["id"], a) for r in tracks for a in r["activities"]],
                 )
                 db.execute("CREATE INDEX style ON tracks(style)")
         finally:

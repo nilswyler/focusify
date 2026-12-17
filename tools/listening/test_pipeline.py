@@ -143,6 +143,7 @@ class RecordingTests(unittest.TestCase):
                 "kind": "Music",
                 "source": "https://example.org/music",
                 "moods": ["Calm"],
+                "activities": ["Focus"],
                 "original": source.name,
                 "license": "CC0-1.0",
                 "sha256": recordings.digest(source),
@@ -150,6 +151,9 @@ class RecordingTests(unittest.TestCase):
             recordings.validate([item], root)
             for patch in [
                 {"license": "NC"},
+                {"moods": "Calm"},
+                {"activities": ["Driving"]},
+                {"activities": ["Sleep", "Sleep"]},
                 {"source": "file:///local"},
                 {"id": "../escape"},
                 {"sha256": "bad"},
@@ -182,6 +186,7 @@ class RecordingTests(unittest.TestCase):
                     "sha256": "hash2",
                     "license": "CC0-1.0",
                     "moods": ["Calm", "Chill"],
+                    "activities": ["Focus", "Relax"],
                 }
             ]
             recordings.index(root, rows)
@@ -190,7 +195,7 @@ class RecordingTests(unittest.TestCase):
                 self.assertEqual(
                     [("Artist", 128)],
                     db.execute(
-                        "SELECT artist,kbps FROM tracks JOIN moods USING(id) WHERE mood='Calm'"
+                        "SELECT artist,kbps FROM tracks JOIN moods USING(id) JOIN activities USING(id) WHERE mood='Calm' AND activity='Relax'"
                     ).fetchall(),
                 )
             finally:
