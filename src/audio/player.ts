@@ -57,6 +57,7 @@ export async function start() {
       position: s.position,
       running,
       pulse: sound(s),
+      crossfadeSeconds: s.prefs.crossfadeSeconds,
       volume: s.prefs.volume * (s.ducked ? d.volume : 1),
       fade: ducked !== s.ducked ? (s.ducked ? d.out : d.in) : running ? 65 : 160,
     }

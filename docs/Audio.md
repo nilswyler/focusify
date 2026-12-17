@@ -23,7 +23,7 @@ The hidden renderer loads a local PCM bank into an AudioWorklet. Voices start on
 
 Off, Low, Medium and High use 0%, 30%, 60% and 100% of the selected peak depth. Focus defaults to a 9 Hz rate and a maximum depth of 20%. Medium therefore ranges from 0.88 to 1.12 before mixing. The room, dry bass and output nonlinearity affect how strongly this appears in the final envelope. Rate and depth are smoothed with a one-pole filter.
 
-A tone filter feeds four damped feedback lines with an orthogonal mixing matrix and two cross-channel delays. Style trims feed a bounded soft clipper. Switching compositions runs two engines through a 2.8-second raised-cosine crossfade. Volume and ducking use sample ramps. Pause stops the worklet transport and suspends its context after fading. The playback clock uses rendered frames, so a suspended audio context does not consume a timed session.
+A tone filter feeds four damped feedback lines with an orthogonal mixing matrix and two cross-channel delays. Style trims feed a bounded soft clipper. Track changes are instant by default, with a 4 ms raised-cosine splice to suppress clicks. An optional crossfade extends the overlap of the two engines to 0.5–8 seconds. Changes to the setting take effect on the next switch. Volume and ducking use sample ramps. Pause stops the worklet transport and suspends its context after fading. The playback clock uses rendered frames, so a suspended audio context does not consume a timed session.
 
 ## Listen and measure
 

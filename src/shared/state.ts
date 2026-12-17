@@ -21,9 +21,12 @@ const chord = z
   .regex(
     /^(?:(?:CommandOrControl|Alt|Shift|Control|Command)\+){1,4}(?:[A-Z0-9]|Space|Left|Right|Up|Down|F(?:[1-9]|1[0-9]))$|^$/,
   )
+export const crossfades = [0, 0.5, 1, 2, 2.8, 4, 6, 8] as const
+const crossfade = z.literal(crossfades)
 const preferences = z
   .object({
     volume: gain,
+    crossfadeSeconds: crossfade,
     intervals: z.boolean().optional(),
     minutes: z.int().min(0).max(720),
     login: z.boolean(),
@@ -49,7 +52,7 @@ const preferences = z
 export type Prefs = z.infer<typeof preferences>
 const history = z.array(track).max(100)
 export const disk = z.object({
-  prefs: preferences,
+  prefs: preferences.extend({ crossfadeSeconds: crossfade.default(0) }),
   track,
   recents: history,
   favorites: history,
@@ -75,6 +78,7 @@ export const initial = (): Saved => ({
   favorites: [],
   prefs: {
     volume: 0.52,
+    crossfadeSeconds: 0,
     minutes: 0,
     intervals: false,
     login: false,

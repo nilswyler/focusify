@@ -12,6 +12,7 @@ Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://gi
 
 - **Start** offers Focus, Relax, Sleep and Meditate. Choose an activity to start its suggested instrument mix. The note button in the player changes style. Explore lets you filter all eight.
 - **Menu bar** opens the compact player. Use the downward chevron to browse, the miniature player to return, and the diagonal arrows to open the full window. Right-click the status icon for transport and Quit. Closing the windows keeps the session running.
+- **Track changes** are instant by default. Choose **Settings → Playback → Crossfade** to blend compositions for 0.5–8 seconds.
 - **Timer** shows elapsed time with ∞ or time left in a timed session. Choose a preset, enter 1–720 minutes or try four 25-minute intervals separated by three 5-minute breaks. A soft chime marks the transitions and the music continues during breaks. Selecting a new duration or starting an activity resets the timer. Skipping compositions keeps it running.
 - **Library** remembers the last 100 distinct compositions and up to 100 favorites. A heart saves the musical seed, activity and style. Reopening the app restores the session paused, near the last bar.
 - **Modulation** adds an adjustable pulse to selected instruments. Compare Off, Low, Medium and High. Each listening mode remembers its own level, rate and maximum depth. These controls change the sound. No cognitive or medical outcome has been established for focusify.

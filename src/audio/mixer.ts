@@ -10,12 +10,14 @@ export interface Mix {
   running: boolean
   volume: number
   fade: number
+  crossfadeSeconds: number
 }
 export class Mixer {
   private key = ""
   private current?: Engine
   private previous?: Engine
   private cross = 0
+  private crossStep = 0
   private gain = 0
   private target = 0
   private ramp = 0
@@ -28,7 +30,9 @@ export class Mixer {
   ) {}
   set(m: Mix) {
     if (m.key !== this.key) {
-      this.previous = this.gain > 0 ? this.current : undefined
+      this.previous = this.gain > 0 && m.running ? this.current : undefined
+      // A brief de-click at the splice keeps instant skips free of waveform jumps.
+      this.crossStep = 1 / Math.round(this.sr * (m.crossfadeSeconds || 0.004))
       this.current = new Engine(m.track, this.bank, this.sr, m.pulse, m.position)
       this.cross = this.previous ? 0 : 1
       this.key = m.key
@@ -57,7 +61,7 @@ export class Mixer {
         const w = 0.5 - 0.5 * Math.cos(this.cross * Math.PI)
         l[i] = l[i] * w + this.left[i] * (1 - w)
         r[i] = r[i] * w + this.right[i] * (1 - w)
-        this.cross += 1 / (this.sr * 2.8)
+        this.cross += this.crossStep
         if (this.cross >= 1) this.previous = undefined
       }
       l[i] *= this.gain

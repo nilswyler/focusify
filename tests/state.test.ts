@@ -47,3 +47,17 @@ test("interval timer hands off to the break and stops after four work periods", 
   assert.equal(clock(s), "0:00")
   assert.ok(restore(JSON.stringify(s)).completed)
 })
+test("existing profiles keep their data and get instant skips, crossfade survives edits and restart", () => {
+  const s = restore("")
+  assert.equal(s.prefs.crossfadeSeconds, 0)
+  const old = restore(
+    JSON.stringify({ ...s, prefs: { ...s.prefs, volume: 0.33, crossfadeSeconds: undefined } }),
+  )
+  assert.equal(old.prefs.volume, 0.33)
+  assert.equal(old.prefs.crossfadeSeconds, 0)
+  apply(old, command.parse({ prefs: { crossfadeSeconds: 2.8 } }))
+  apply(old, command.parse({ prefs: { volume: 0.29 } }))
+  assert.equal(restore(JSON.stringify(old)).prefs.crossfadeSeconds, 2.8)
+  for (const invalid of [-1, 100, "2"])
+    assert.ok(!command.safeParse({ prefs: { crossfadeSeconds: invalid } }).success)
+})

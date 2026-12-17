@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { modes, type Mode } from "../shared/catalog"
-import type { Prefs, State } from "../shared/state"
+import { crossfades, type Prefs, type State } from "../shared/state"
 import { change, dispatch } from "./controls"
 function Toggle({ value, name, set }: { value: boolean; name: string; set: (b: boolean) => void }) {
   return (
@@ -60,6 +60,25 @@ export function Settings({ s }: { s: State }) {
   }
   return (
     <>
+      <h3>Playback</h3>
+      <div className="group">
+        <label className="row field">
+          Crossfade
+          <select
+            value={p.crossfadeSeconds}
+            onChange={(e) => {
+              const seconds = crossfades.find((n) => n === Number(e.target.value))
+              if (seconds !== undefined) change({ crossfadeSeconds: seconds })
+            }}
+          >
+            {crossfades.map((n) => (
+              <option key={n} value={n}>
+                {n ? `${n} ${n === 1 ? "second" : "seconds"}` : "Off · Instant"}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <h3>Desktop</h3>
       <div className="group">
         <Toggle name="Launch at login" value={p.login} set={(login) => change({ login })} />
