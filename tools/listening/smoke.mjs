@@ -80,10 +80,11 @@ async function checkLibrary(rows) {
   await screenshot("desktop")
   const by = (name) => page.getByLabel(name, { exact: true })
   if (rows[0].stereo) {
-    await expect(button("Headphones")).toHaveAttribute("aria-pressed", "true")
+    const alternate = rows[0].variant === "width" ? "Wider" : "Headphones"
+    await expect(button(alternate)).toHaveAttribute("aria-pressed", "true")
     await button("Stereo").click()
     await expect(audio).toHaveJSProperty("paused", true)
-    await button("Headphones").click()
+    await button(alternate).click()
   } else {
     for (const [name, field] of [
       ["Activity", "activities"],
@@ -143,7 +144,14 @@ async function checkLibrary(rows) {
   const [dl] = await Promise.all([page.waitForEvent("download"), button("Export ratings").click()])
   const file = await dl.path()
   const saved = JSON.parse(await readFile(file, "utf8"))
-  assert.equal(saved.collection, rows[0].stereo ? "focusify.headphones.1" : "focusify.recordings.1")
+  assert.equal(
+    saved.collection,
+    rows[0].variant === "width"
+      ? "focusify.width.1"
+      : rows[0].stereo
+        ? "focusify.headphones.1"
+        : "focusify.recordings.1",
+  )
   assert.equal(saved.tracks[0].artist, rows[0].artist)
   assert.equal(saved.tracks[0].stars, 4)
   assert.equal(saved.tracks.length, count)

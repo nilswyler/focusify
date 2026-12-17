@@ -34,7 +34,11 @@ def read_ratings(data, previews):
         else "focusify.listening.1"
     )
     if previews and all("stereo" in t for t in previews.values()):
-        collection = "focusify.headphones.1"
+        collection = (
+            "focusify.width.1"
+            if all(t.get("variant") == "width" for t in previews.values())
+            else "focusify.headphones.1"
+        )
     if not isinstance(data, dict) or data.get("collection") != collection:
         raise ValueError("Expected a listening room ratings export")
     items = data.get("tracks")

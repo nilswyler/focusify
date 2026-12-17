@@ -126,17 +126,8 @@ Use **15 to 30 minutes per finished track**. Short audition clips serve as refer
 
 The command counts decoded frames and fails for mixes outside the inclusive duration range. Omit `--require-length` to compare a source and an edit. The analysis compares adjacent four-second windows at one-second intervals, skipping the first and last 16 seconds to allow for fades. It reports changes in level and in the share of energy across eight frequency bands. A value of 1 for band share means a complete redistribution. Use the timestamps to audition the largest shifts. Small changes alone cannot establish that a track develops musically or that its harmonies sound pleasant.
 
-## Compare headphone and stereo masters
+## Compare stereo width
 
-The optional comparison player switches mixes at the current position. Press **A** for stereo and **B** for headphones. The three collections keep separate ratings. Use the exported ratings file with the same collection when running `review.py`.
+The optional comparison player switches mixes at the current position. Press **A** for the original stereo and **B** for slightly wider instrument placement. Width tests keep their ratings separate from earlier headphone tests. Use the exported ratings file with the same collection when running `review.py`.
 
-For a comparison, use a separate recording directory. Each catalog entry references the headphone MP3 as its main file and includes a `stereo` object with `file` set to `stereo/<id>.mp3`, plus `sha256`, `seconds`, and `measurements` containing `lufs` and `truePeak`. The player builder checks both hashes, a duration difference below 50 ms, and loudness within 0.25 LU. Use the same arrangement, start point and mastering chain in both versions. Check the decoded output of each encoder and include source credits. The normal build, smoke test and pack commands with `--recordings` handle comparisons.
-
-The spatial renderer uses the same headphone processor as the app. It accepts interleaved stereo 44.1 kHz float samples and leaves gain and peak control to the final mastering pass. Use a floating-point intermediate to retain headroom.
-
-```sh
-set -o pipefail
-ffmpeg -v error -i input.wav -ar 44100 -ac 2 -f f32le - | npx tsx scripts/spatialize.ts | ffmpeg -v error -f f32le -ar 44100 -ac 2 -i - -c:a pcm_f32le spatial.wav
-```
-
-See [the measurement credits](../../ASSETS.md) before distributing a render.
+For a comparison, use a separate recording directory. Each catalog entry sets `variant` to `"width"`, references the wider MP3 as its main file and includes a `stereo` object with `file` set to `stereo/<id>.mp3`, plus `sha256`, `seconds`, and `measurements` containing `lufs` and `truePeak`. The player builder checks both hashes, a duration difference below 50 ms, and loudness within 0.25 LU. Use the same arrangement, start point and mastering chain in both versions. Check the decoded output of each encoder and include source credits. The normal build, smoke test and pack commands with `--recordings` handle comparisons.

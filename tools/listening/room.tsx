@@ -38,6 +38,7 @@ type Recording = {
   kind?: "Music" | "Nature"
   file: string
   stereo?: { file: string }
+  variant?: "width"
   seconds: number
   wave: number[]
   credits: { link: string; who: string }[]
@@ -46,12 +47,16 @@ declare const PLAYLIST: Recording[]
 const tracks = PLAYLIST
 const recordings = Boolean(tracks[0]?.artist)
 const comparison = Boolean(tracks[0]?.stereo)
+const widthTest = comparison && tracks[0].variant === "width"
+const alternate = widthTest ? "Wider" : "Headphones"
 const noun = recordings ? "track" : "preview"
-const storageKey = comparison
-  ? "focusify.headphones.1"
-  : recordings
-    ? "focusify.recordings.1"
-    : "focusify.listening.1"
+const storageKey = widthTest
+  ? "focusify.width.1"
+  : comparison
+    ? "focusify.headphones.1"
+    : recordings
+      ? "focusify.recordings.1"
+      : "focusify.listening.1"
 const styles = [...new Set(tracks.map((t) => t.style))]
 const moods = [...new Set(tracks.flatMap((t) => t.moods ?? []))].sort()
 function matchesActivity(t: Recording, mode: string) {
@@ -116,7 +121,7 @@ function Cover({ i, big = false }: { i: number; big?: boolean }) {
 function Room() {
   const [ratings, setRatings] = useState<Ratings>(initial.data)
   const [persist, setPersist] = useState(initial.writable)
-  const [spatial, setSpatial] = useState(true)
+  const [alternateMix, setAlternateMix] = useState(true)
   const [selected, select] = useState(0)
   const [tour, setTour] = useState<number[]>([])
   const touring = tour.length > 0
@@ -202,12 +207,12 @@ function Room() {
   }
   function compare(enabled: boolean) {
     const a = player.current
-    if (!a || !track.stereo || spatial === enabled) return
+    if (!a || !track.stereo || alternateMix === enabled) return
     const resume = !a.paused
     pending.current = { time: pending.current?.time ?? a.currentTime, id: selected }
     a.pause()
     a.src = enabled ? track.file : track.stereo.file
-    setSpatial(enabled)
+    setAlternateMix(enabled)
     if (resume) play()
   }
   const toggle = () => (player.current?.paused ? play() : player.current?.pause())
@@ -233,7 +238,7 @@ function Room() {
     }
     pending.current = { time, id: i }
     a.pause()
-    a.src = (!spatial && tracks[i].stereo?.file) || tracks[i].file
+    a.src = (!alternateMix && tracks[i].stereo?.file) || tracks[i].file
     select(i)
     setPosition(time)
     preview(0)
@@ -337,11 +342,13 @@ function Room() {
     download.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     )
-    download.download = comparison
-      ? "focusify-headphone-ratings.json"
-      : recordings
-        ? "focusify-recording-ratings.json"
-        : "focusify-ratings.json"
+    download.download = widthTest
+      ? "focusify-width-ratings.json"
+      : comparison
+        ? "focusify-headphone-ratings.json"
+        : recordings
+          ? "focusify-recording-ratings.json"
+          : "focusify-ratings.json"
     download.click()
     setTimeout(() => URL.revokeObjectURL(download.href), 5000)
   }
@@ -401,7 +408,15 @@ function Room() {
       <header>
         <div className="logo">
           <Brand />
-          <span>{comparison ? "Headphone sessions" : recordings ? "Recordings" : "Listening room"}</span>
+          <span>
+            {widthTest
+              ? "Stereo sessions"
+              : comparison
+                ? "Headphone sessions"
+                : recordings
+                  ? "Recordings"
+                  : "Listening room"}
+          </span>
         </div>
         <div className="tools">
           <div className="progress">
@@ -440,11 +455,11 @@ function Room() {
               </span>
               {comparison && !touring && (
                 <div className="ab">
-                  <button type="button" aria-pressed={!spatial} onClick={() => compare(false)}>
+                  <button type="button" aria-pressed={!alternateMix} onClick={() => compare(false)}>
                     Stereo
                   </button>
-                  <button type="button" aria-pressed={spatial} onClick={() => compare(true)}>
-                    Headphones
+                  <button type="button" aria-pressed={alternateMix} onClick={() => compare(true)}>
+                    {alternate}
                   </button>
                 </div>
               )}
@@ -639,9 +654,11 @@ function Room() {
                 aria-label="Listening notes"
                 onChange={(e) => rate({ note: e.target.value })}
                 placeholder={
-                  comparison
-                    ? "How do the depth, volume and pace feel?"
-                    : "What would you keep or change?"
+                  widthTest
+                    ? "Which mix has the right amount of separation?"
+                    : comparison
+                      ? "How do the depth, volume and pace feel?"
+                      : "What would you keep or change?"
                 }
               />
               <div className="under">
@@ -717,7 +734,7 @@ function Room() {
           </div>
           {comparison && (
             <p className="listen-tip">
-              Switch between <b>Stereo</b> and <b>Headphones</b> at the same point in each track. Both
+              Switch between <b>Stereo</b> and <b>{alternate}</b> at the same point in each track. Both
               mixes are matched for loudness.
             </p>
           )}
@@ -903,11 +920,13 @@ function Room() {
               <p>{track.description}</p>
               <h3>Music credits</h3>
               <p>
-                {comparison
-                  ? "Focusify edit of a CC0 recording · 128 kbps MP3. KEMAR measurements by Bill Gardner and Keith Martin, MIT Media Lab (1994)."
-                  : recordings
-                    ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
-                    : "Original arrangement for Focusify."}
+                {widthTest
+                  ? "Focusify stereo edit of a CC0 recording · 128 kbps MP3."
+                  : comparison
+                    ? "Focusify edit of a CC0 recording · 128 kbps MP3. KEMAR measurements by Bill Gardner and Keith Martin, MIT Media Lab (1994)."
+                    : recordings
+                      ? "Full recording · 128 kbps MP3 · CC0 1.0. Volume adjusted for playback."
+                      : "Original arrangement for Focusify."}
                 {!recordings &&
                   (track.credits.length
                     ? " Includes material shared under CC0."
@@ -926,7 +945,7 @@ function Room() {
                 ["Space", "Play or pause"],
                 ["← →", `Previous or next ${noun}`],
                 ...(comparison
-                  ? [["A / B", "Stereo / Headphones"]]
+                  ? [["A / B", `Stereo / ${alternate}`]]
                   : recordings
                     ? []
                     : [["A / B", "Compare at the same time"]]),

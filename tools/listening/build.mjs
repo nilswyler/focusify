@@ -77,6 +77,8 @@ function recordingPlaylist() {
     assert.match(t.id, /^[a-z0-9-]+$/)
     assert.equal(Boolean(t.stereo), Boolean(rows[0].stereo))
     if (t.stereo) {
+      assert.equal(t.variant, rows[0].variant)
+      assert.ok(t.variant === undefined || t.variant === "width")
       assert.equal(t.stereo.file, `stereo/${t.id}.mp3`)
       assert.equal(
         createHash("sha256")
@@ -144,9 +146,11 @@ writeFileSync(
 )
 writeFileSync(
   join(folder, "CREDITS.txt"),
-  (comparison
-    ? "Independent Focusify edits of the CC0 sources listed below.\nBinaural responses by Bill Gardner and Keith Martin, MIT Media Lab (1994). https://sound.media.mit.edu/resources/KEMAR.html\n\n"
-    : "") +
+  (comparison && playlist[0].variant === "width"
+    ? "Independent Focusify stereo edits of the CC0 sources listed below.\n\n"
+    : comparison
+      ? "Independent Focusify edits of the CC0 sources listed below.\nBinaural responses by Bill Gardner and Keith Martin, MIT Media Lab (1994). https://sound.media.mit.edu/resources/KEMAR.html\n\n"
+      : "") +
     playlist
       .map((t) =>
         [
