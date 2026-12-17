@@ -40,7 +40,6 @@ for (const path of [
   "LICENSE",
   "ASSETS.md",
   "licenses/CC0.txt",
-  "node_modules/electron/dist/LICENSES.chromium.html",
   "node_modules/vite/LICENSE.md",
   ...[
     "electron",
@@ -72,6 +71,11 @@ const [result] = await packager({
   osxSign: false,
 })
 const bundle = join(result, "focusify.app")
+// Packager unpacks the matching Electron archive even before the first dev launch.
+cpSync(
+  join(result, "LICENSES.chromium.html"),
+  join(bundle, "Contents/Resources/Notices/LICENSES.chromium.html"),
+)
 run("codesign", "--force", "--deep", "--sign", "-", bundle)
 run("codesign", "--verify", "--strict", "--deep", bundle)
 run("ditto", bundle, join(dmg, "focusify.app"))
