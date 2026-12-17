@@ -70,7 +70,9 @@ class Note {
         0.28 * sin(p * 1.0027 + drift) +
         0.22 * sin(p * 0.9971 - drift) +
         0.1 * sin(p * 2.002 + drift) +
-        0.044 * sin(p * 3.001)
+        0.076 * sin(p * 3.001) +
+        (0.04 + drift) * sin(p * 4.004) +
+        (0.016 + drift * 0.35) * sin(p * 8.011)
     } else if (v === "sub") x = sin(p) * 0.83 + 0.16 * sin(p * 2)
     else if (v === "tine" || v === "bell") {
       x =
@@ -125,7 +127,7 @@ export class Engine {
     this.space = new Space(rate, beat, [0.38, 0.51, 0.39, 0.24, 0.28, 0.18, 0.31, 0.43][g])
     this.trem = new Tremolo(rate, pulse.hz, pulse.depth)
     this.warmth = 1 - Math.exp((-tau * (g === 5 ? 2600 : track.mode === "Sleep" ? 3100 : 8500)) / rate)
-    this.makeup = [1, 1, 1, 1, 1, 1, 1, 1][g]
+    this.makeup = [0.94, 0.69, 0.75, 1.12, 1.22, 1.19, 0.86, 1.09][g]
   }
   render(l: Float32Array, r: Float32Array) {
     for (let i = 0; i < l.length; i++, this.frame++) {
