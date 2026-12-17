@@ -248,6 +248,24 @@ for (const mirror of [false, true]) {
   c.fill(gloss)
   c.restore()
 }
+// Three capsule meters make the mark distinct from the system audio item.
+for (const [i, bar] of parts.slice(3).entries()) {
+  const x = 48 + 16 * i
+  c.fillStyle = "#8eb7ff"
+  c.save()
+  c.translate(0, 1.8)
+  c.fill(bar)
+  c.restore()
+  enamel(
+    bar,
+    linear(x - 5, 0, x + 5, 0, [
+      [0, "#b9efff"],
+      [0.36, "white"],
+      [0.75, "#f8ffff"],
+      [1, "#abd5ff"],
+    ]),
+  )
+}
 mkdirSync("art", { recursive: true })
 writeFileSync("art/Icon.png", icon.toBuffer("image/png"))
 const template = createCanvas(36, 36),
