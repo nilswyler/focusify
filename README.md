@@ -22,7 +22,11 @@ Requires macOS 14.2 or later and an Apple Silicon Mac. See [Releases](https://gi
 
 By default, a second of sustained external output lowers the music to 10% of your chosen volume over 300 ms. After two quiet seconds it returns over 800 ms. Settings lets you change every value, pause instead, disable detection or exclude comma-separated fragments of process or bundle names. For example, enter `chrome, zoom` to ignore matching processes.
 
-The helper checks macOS output activity, including other output devices. It never requests audio buffers or saves an app list. A silent open stream can count as active. Some apps use a shared helper whose name differs from the visible app. If detection fails, playback stays under manual control and Settings shows the status. Try disabling ducking if a background app holds an output open.
+By default, Focusify checks which apps have active output streams. A paused player can leave a silent stream open. Exclusions apply to the process sending sound, which can be a browser helper.
+
+**Settings → Other audio → Detect silent streams** is optional and off by default. With this enabled, macOS may ask for **System Audio Recording** access when another app plays sound. Focusify checks samples of other apps’ output in memory. It never uses the microphone, saves a recording or sends audio anywhere. The player receives only a detection status and a busy flag. Turn the setting off to return to stream activity alone.
+
+When the player keeps the display awake, Focusify can stay lowered through silent scenes and respond when the video pauses. Apps without this signal get a short grace period for quiet passages. Long silences in those apps can still sound like a pause. If access is denied or levels cannot be verified, Focusify uses stream activity. If even that is unavailable, Settings shows a warning and you can still use manual volume and pause.
 
 ### Keys
 

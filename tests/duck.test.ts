@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { Gate, configuration } from "../src/main/duck"
-import { initial } from "../src/shared/state"
+import { initial, restore } from "../src/shared/state"
 test("ignore short sounds and exclusions, hold through playback gaps", () => {
   const g = new Gate(),
     p = initial().prefs.duck
@@ -25,4 +25,17 @@ test("instant resume respects a video hold and the user's zero delay", () => {
   assert.equal(g.update(20000, true, p), true)
   assert.equal(g.update(20040, false, p), false)
   assert.equal(JSON.parse(configuration(p)).levels, true)
+})
+
+test("upgrading a stream-only profile preserves timing, tracks and preferences without enabling capture", () => {
+  const data = initial()
+  data.prefs.duck.delay = 0
+  data.prefs.duck.volume = 0
+  data.prefs.duck.in = 50
+  data.recents = [data.track]
+  const old = JSON.stringify(data, (key, value) => (key === "detectSilence" ? undefined : value))
+  const migrated = restore(old)
+  assert.deepEqual(migrated.prefs, data.prefs)
+  assert.deepEqual(migrated.recents, data.recents)
+  assert.equal(migrated.prefs.duck.detectSilence, false)
 })
