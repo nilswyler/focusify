@@ -132,6 +132,25 @@ The optional comparison player switches mixes at the current position. Press **A
 
 For a comparison, use a separate recording directory. Each catalog entry sets `variant` to `"width"`, references the wider MP3 as its main file and includes a `stereo` object with `file` set to `stereo/<id>.mp3`, plus `sha256`, `seconds`, and `measurements` containing `lufs` and `truePeak`. The player builder checks both hashes, a duration difference below 50 ms, and loudness within 0.25 LU. Use the same arrangement, start point and mastering chain in both versions. Check the decoded output of each encoder and include source credits. The normal build, smoke test and pack commands with `--recordings` handle comparisons.
 
+## Compare a centered synth with stereo voices
+
+Use `variant` set to `"voices"` for a comparison with fixed instrument positions. Keep the backing and all time envelopes identical. A uses the mean of the added voice pair in both channels. B uses the two separately rendered channels. Put A under `stereo/` and B under `media/`. The player opens paused on B with modulation off. Press **A** or **B** to switch and **M** to cycle the four modulation settings.
+
+`voices.voice` renders a pitched part from the phase of a single note. Both channels share the fundamental. Each has its own harmonic amplitudes and phases, with matched energy. Use one key per voice across render blocks and one envelope for the pair. The oscillator adds no pan automation, interchannel delays or room processing.
+
+```python
+import numpy as np
+from voices import voice
+
+rate, pitch = 44100, 220
+t = np.arange(rate * 4) / rate
+gate = np.minimum(1, t / 0.06) * np.minimum(1, (4 - t) / 0.45)
+pair = 0.12 * gate[:, None] * voice(2 * np.pi * pitch * t, pitch, rate, key=27)
+centered = np.repeat(pair.mean(axis=1, keepdims=True), 2, axis=1)
+```
+
+To check the mix before mastering, confirm that collapsing A and B to mono gives the same samples. Compare channel balance over time as well as width. A strong side signal can come from moving a mono instrument across the stereo field. A changing balance alone cannot establish stereo instrument design.
+
 ## Audition stereo movement and modulation
 
 Use the comparison layout above with `variant` set to `"motion"`. Put the original stereo mix in `stereo/` and the moving mix in `media/`. Give upper voices separate pan curves and keep the low end stable. Leave modulation out of both renders. Compare placement with modulation off first.

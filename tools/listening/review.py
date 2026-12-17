@@ -35,7 +35,7 @@ def read_ratings(data, previews):
     )
     if previews and all("stereo" in t for t in previews.values()):
         variants = {t.get("variant") for t in previews.values()}
-        if len(variants) != 1 or not variants <= {None, "width", "motion"}:
+        if len(variants) != 1 or not variants <= {None, "width", "motion", "voices"}:
             raise ValueError("Unexpected mix variants")
         collection = f"focusify.{variants.pop() or 'headphones'}.1"
     if not isinstance(data, dict) or data.get("collection") != collection:

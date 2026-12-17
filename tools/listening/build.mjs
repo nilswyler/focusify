@@ -78,7 +78,7 @@ function recordingPlaylist() {
     assert.equal(Boolean(t.stereo), Boolean(rows[0].stereo))
     if (t.stereo) {
       assert.equal(t.variant, rows[0].variant)
-      assert.ok(t.variant === undefined || t.variant === "width" || t.variant === "motion")
+      assert.ok([undefined, "width", "motion", "voices"].includes(t.variant))
       assert.equal(t.stereo.file, `stereo/${t.id}.mp3`)
       assert.equal(
         createHash("sha256")
@@ -111,7 +111,7 @@ function recordingPlaylist() {
 const recordings = process.argv.includes("--recordings")
 const playlist = recordings ? recordingPlaylist() : studyPlaylist()
 const comparison = Boolean(playlist[0].stereo)
-const motion = comparison && playlist[0].variant === "motion"
+const embedded = comparison && ["motion", "voices"].includes(playlist[0].variant)
 const { outputFiles } = await build({
   entryPoints: ["tools/listening/room.tsx"],
   bundle: true,
@@ -132,13 +132,13 @@ const licenses = ["react", "react-dom", "scheduler", "lucide-react", "@fontsourc
   .join("\n\n")
 const css = readFileSync("tools/listening/room.css", "utf8")
 const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:${motion ? " blob:" : ""}; font-src data:; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:${embedded ? " blob:" : ""}; font-src data:; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>Listening room · Focusify</title>
 <style>@font-face{font-family:Nunito;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:200 1000;font-display:swap}${css}</style>
 </head><body><div id="root"></div>`
 const index = join(folder, "index.html")
 writeFileSync(index, head)
-if (motion) {
+if (embedded) {
   // Limit this self-contained format to small comparison sets. Append one mix at a time.
   for (const t of playlist) {
     for (const { file, sha256 } of [t, t.stereo]) {
@@ -162,7 +162,7 @@ writeFileSync(
 )
 writeFileSync(
   join(folder, "CREDITS.txt"),
-  (motion || (comparison && playlist[0].variant === "width")
+  (embedded || (comparison && playlist[0].variant === "width")
     ? "Independent Focusify stereo edits of the CC0 sources listed below.\n\n"
     : comparison
       ? "Independent Focusify edits of the CC0 sources listed below.\nBinaural responses by Bill Gardner and Keith Martin, MIT Media Lab (1994). https://sound.media.mit.edu/resources/KEMAR.html\n\n"
