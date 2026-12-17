@@ -152,7 +152,7 @@ function windowFor(role: "main" | "popup" | "audio") {
     fullscreenable: !compact,
     skipTaskbar: role !== "main",
     transparent: compact,
-    backgroundColor: compact ? "#00000000" : "#11111c",
+    backgroundColor: compact ? "#00000000" : "#ffffff",
     titleBarStyle: compact ? "default" : "hiddenInset",
     trafficLightPosition: { x: 20, y: 20 },
     webPreferences: {

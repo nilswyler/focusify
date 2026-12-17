@@ -47,7 +47,7 @@ for (const path of [
     "react-dom",
     "scheduler",
     "lucide-react",
-    "@fontsource-variable/outfit",
+    "@fontsource-variable/nunito",
     "zod",
   ].map((n) => `node_modules/${n}/LICENSE`),
 ]) {

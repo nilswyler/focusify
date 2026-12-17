@@ -43,4 +43,4 @@ Preferences and listening history live in `~/Library/Application Support/focusif
 
 [Development and testing](docs/Development.md) · [Audio design](docs/Audio.md) · [Sound credits](ASSETS.md) · [MIT license](LICENSE)
 
-The artwork is original. The studio instrument recordings are from VSCO Community Edition. The UI uses Outfit and Lucide. Bundled third-party license texts are in the app’s Contents/Resources/Notices directory.
+The artwork is original. The studio instrument recordings are from VSCO Community Edition. The interface uses Nunito and Lucide icons. Bundled third-party license texts are in the app’s Contents/Resources/Notices directory.

@@ -33,7 +33,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@electron/packager": "^20.3.1",
-    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
     "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",

@@ -8,13 +8,24 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  Crosshair,
   Flame,
   Heart,
   Infinity as Endless,
   Layers,
   Library,
   Maximize2,
+  Minimize2,
+  Moon,
+  MoonStar,
+  Sunset,
+  Wind,
+  Headphones,
+  Feather,
+  Coffee,
+  Focus,
+  Cloud,
+  Waves,
+  Leaf,
   Music2,
   Pause,
   Play,
@@ -28,7 +39,7 @@ import {
   X,
   Zap,
 } from "lucide-react"
-import "@fontsource-variable/outfit"
+import "@fontsource-variable/nunito"
 import "./style.css"
 import { activities, genres, levels, modes, title, type Mode, type Track } from "../shared/catalog"
 import { phase, clock, same, streak, type State } from "../shared/state"
@@ -117,7 +128,12 @@ function Duration({ s, close }: { s: State; close: () => void }) {
     </>
   )
 }
-const icons = [Crosshair, Zap, Sparkles, BookOpen, Layers]
+const icons = {
+  Focus: [Focus, Zap, Sparkles, BookOpen, Layers],
+  Relax: [Waves, Coffee, BookOpen, Cloud],
+  Sleep: [MoonStar, Sunset, Moon],
+  Meditate: [Leaf, Wind, Feather],
+}
 function App({ s }: { s: State }) {
   const [page, setPage] = useState<Page>("Start")
   const [expanded, expand] = useState(compact)
@@ -137,6 +153,7 @@ function App({ s }: { s: State }) {
     show("")
   }
   function play(track: Track) {
+    select(track.mode)
     dispatch({ track })
     show("")
     if (compact) expand(true)
@@ -197,7 +214,8 @@ function App({ s }: { s: State }) {
     </button>
   )
   const player = (
-    <section className="player" style={art(scene(t))}>
+    <section className="player" data-playing={s.playing}>
+      <div className="sky" key={t.genre} style={art(scene(t))} />
       <div className="row top">
         {compact ? (
           <Icon label="Browse" click={() => expand(false)}>
@@ -205,19 +223,32 @@ function App({ s }: { s: State }) {
           </Icon>
         ) : (
           <span className="eyebrow">
-            <AudioLines size={16} /> {s.playing ? "Now playing" : "Session"}
+            <Headphones size={18} />{" "}
+            {s.playing
+              ? "Now playing"
+              : s.completed
+                ? "Session complete"
+                : s.elapsed
+                  ? "Paused"
+                  : "Ready to play"}
           </span>
         )}
         {compact && <strong>focusify</strong>}
         <div className="row">
-          {compact && (
-            <Icon label="Full window" click={() => dispatch("show")}>
-              <Maximize2 size={18} />
+          {compact ? (
+            <>
+              <Icon label="Full window" click={() => dispatch("show")}>
+                <Maximize2 size={17} />
+              </Icon>
+              <Icon label="Settings" click={() => go("Settings")}>
+                <Settings2 size={19} />
+              </Icon>
+            </>
+          ) : (
+            <Icon label="Mini player" click={() => dispatch("popup")}>
+              <Minimize2 size={18} />
             </Icon>
           )}
-          <Icon label="Settings" click={() => go("Settings")}>
-            <Settings2 size={20} />
-          </Icon>
         </div>
       </div>
       <div className="spacer" />
@@ -282,7 +313,7 @@ function App({ s }: { s: State }) {
             aria-label="Volume"
             type="range"
             value={Math.round(p.volume * 100)}
-            style={{ background: `linear-gradient(to right,#faf9ff ${100 * p.volume}%,#ffffff35 0)` }}
+            style={{ "--level": `${100 * p.volume}%` } as CSSProperties}
             onChange={(e) => change({ volume: +e.target.value / 100 })}
           />
           <small>{Math.round(p.volume * 100)}%</small>
@@ -314,7 +345,7 @@ function App({ s }: { s: State }) {
         return (
           <button
             type="button"
-            className={page === label ? "current" : ""}
+            aria-current={page === label ? "page" : undefined}
             key={label}
             onClick={() => go(label)}
           >
@@ -327,27 +358,26 @@ function App({ s }: { s: State }) {
   )
   return (
     <div className={compact ? "shell compact" : "shell wide"}>
-      {!compact && (
-        <header>
-          <strong>
-            <AudioLines /> focusify
-          </strong>
-          {nav}
-          <div className="counter">
-            {p.streak && (
-              <>
-                <Flame size={16} />
-                {streak(s.days)} days
-              </>
-            )}
-          </div>
-        </header>
-      )}
       <main>
         {(!expanded || !compact) && (
-          <section className="browse">
+          <section className="browse" data-page={page}>
+            {!compact && (
+              <header>
+                <strong>
+                  <AudioLines /> focusify
+                </strong>
+                <div className="counter">
+                  {p.streak && (
+                    <>
+                      <Flame size={16} />
+                      {streak(s.days)} {streak(s.days) === 1 ? "day" : "days"}
+                    </>
+                  )}
+                </div>
+              </header>
+            )}
             <div className="row heading">
-              <h2>{page}</h2>
+              <h2>{page === "Start" ? "Start a session" : page}</h2>
               {compact && (
                 <Icon label="Open window" click={() => dispatch("show")}>
                   <ArrowUpRight />
@@ -364,40 +394,38 @@ function App({ s }: { s: State }) {
                       </button>
                     ))}
                   </div>
-                  <div className="cards" key={mode}>
+                  <div className="activities" key={mode}>
                     {activities[mode].map((name, i) => {
-                      const Glyph = icons[i]
+                      const Glyph = icons[mode][i]
+                      const current = mode === t.mode && name === t.activity
                       return (
                         <button
                           type="button"
-                          className="card"
+                          className="option"
                           key={name}
-                          style={art(([0, 2, 3, 1, 5][i] + modes.indexOf(mode) * 3) % 8)}
+                          aria-pressed={current}
                           onClick={() => start(mode, i)}
                         >
-                          <Glyph />
+                          <Glyph className="symbol" />
                           <strong>{name}</strong>
+                          {current ? (
+                            <AudioLines className="on-air" size={22} />
+                          ) : (
+                            <Play className="hint" size={18} fill="currentColor" />
+                          )}
                         </button>
                       )
                     })}
-                    <button type="button" className="card liked" onClick={() => go("Library")}>
-                      <Heart />
-                      <strong>Favorites</strong>
-                    </button>
                   </div>
-                  {s.recents.length > 0 && (
-                    <>
-                      <h3>Recently played</h3>
-                      {list(s.recents.slice(0, 3))}
-                    </>
-                  )}
                 </>
               )}
               {page === "Library" && (
                 <>
                   <h3>Favorites</h3>
                   {list(s.favorites)}
-                  {!s.favorites.length && <p>Tap the heart in the player to save a composition here.</p>}
+                  {!s.favorites.length && (
+                    <p>Click the heart in the player to save a composition here.</p>
+                  )}
                   <h3>Recently played</h3>
                   {list(s.recents)}
                   {!s.recents.length && <p>Your sessions will appear here.</p>}
@@ -426,8 +454,8 @@ function App({ s }: { s: State }) {
                             className="card"
                             onClick={() => play({ ...t, genre, seed: (t.seed % 2000000000) + 1 })}
                           >
-                            <Music2 />
                             <strong>{genre}</strong>
+                            {genre === t.genre && <AudioLines size={17} />}
                           </button>
                         ),
                     )}
@@ -436,6 +464,7 @@ function App({ s }: { s: State }) {
               )}
               {page === "Settings" && <Settings s={s} />}
             </div>
+            {!compact && nav}
           </section>
         )}
         {(!compact || expanded) && player}
