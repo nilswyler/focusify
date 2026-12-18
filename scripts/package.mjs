@@ -41,6 +41,7 @@ mkdirSync(notices, { recursive: true })
 for (const path of [
   "LICENSE",
   "ASSETS.md",
+  "music/CREDITS.md",
   "licenses/CC0.txt",
   "node_modules/vite/LICENSE.md",
   ...[
