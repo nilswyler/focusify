@@ -42,7 +42,17 @@ import {
 } from "lucide-react"
 import "@fontsource-variable/nunito"
 import "./style.css"
-import { activities, genres, levels, modes, title, type Mode, type Track } from "../shared/catalog"
+import {
+  activities,
+  atlas,
+  recordings,
+  genres,
+  levels,
+  modes,
+  title,
+  type Mode,
+  type Track,
+} from "../shared/catalog"
 import { phase, clock, same, streak, type State } from "../shared/state"
 import { change, Choice, dispatch, Icon, Sheet } from "./controls"
 import { Artwork } from "./artwork"
@@ -157,8 +167,46 @@ const icons = {
   Sleep: [MoonStar, Sunset, Moon],
   Meditate: [Leaf, Wind, Feather],
 }
+const timecode = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+function RecordingProgress({ position, length }: { position: number; length: number }) {
+  const [drag, preview] = useState<number>()
+  const value = drag ?? Math.min(position, length - 1)
+  function commit(n: number) {
+    preview(undefined)
+    dispatch({ seek: n })
+  }
+  return (
+    <div className="modulation recorded">
+      <div className="row">
+        <span>{timecode(value)}</span>
+        <span>Atlas · Evolving E</span>
+        <span>{timecode(length)}</span>
+      </div>
+      <input
+        type="range"
+        aria-label="Track position"
+        min={0}
+        max={length - 1}
+        value={value}
+        style={{ "--level": `${(100 * value) / length}%` } as CSSProperties}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          preview(value)
+        }}
+        onChange={(e) => {
+          if (drag === undefined) commit(+e.target.value)
+          else preview(+e.target.value)
+        }}
+        onPointerUp={(e) => commit(+e.currentTarget.value)}
+        onPointerCancel={() => preview(undefined)}
+      />
+    </div>
+  )
+}
 function App({ s }: { s: State }) {
-  const [page, setPage] = useState<Page>("Start")
+  const [page, setPage] = useState<Page>(s.atlas ? "Library" : "Start")
+  const [saved, showSaved] = useState(false)
   const [expanded, expand] = useState(compact)
   const [mode, select] = useState<Mode>(s.track.mode)
   const [query, search] = useState("")
@@ -191,18 +239,28 @@ function App({ s }: { s: State }) {
     play({ mode: m, activity, genre: genres[presets[m][i]], seed: Math.floor(Math.random() * 2e9) + 1 })
   }
   function list(items: Track[]) {
-    return items.map((x) => (
-      <button type="button" key={JSON.stringify(x)} className="track" onClick={() => play(x)}>
-        <Artwork size="thumb" track={x} />
-        <span>
-          {title(x)}
-          <small>
-            {x.activity} · {x.genre}
-          </small>
-        </span>
-        <Play size={16} />
-      </button>
-    ))
+    return items
+      .filter((x) => s.atlas || !x.recording)
+      .map((x) => (
+        <button
+          type="button"
+          key={JSON.stringify(x)}
+          className="track"
+          aria-current={same(x, t) ? "true" : undefined}
+          onClick={() => play(x)}
+        >
+          <Artwork size="thumb" track={x} />
+          <span>
+            {title(x)}
+            <small>
+              {x.recording
+                ? `Atlas · ${atlas[x.recording - 1][2]} BPM · ${timecode(atlas[x.recording - 1][1])}`
+                : `${x.activity} · ${x.genre}`}
+            </small>
+          </span>
+          {same(x, t) && s.playing ? <AudioLines size={18} /> : <Play size={16} />}
+        </button>
+      ))
   }
   useEffect(() => {
     window.focusify.wake(() => {
@@ -284,13 +342,13 @@ function App({ s }: { s: State }) {
               {t.mode} · {t.activity}
               <ChevronDown size={15} />
             </button>
-            <h1>{title(t)}</h1>
+            <h1 className={t.recording ? "record-title" : undefined}>{title(t)}</h1>
           </div>
         </div>
         <div className="row details">
           <button type="button" onClick={() => show("Musical style")}>
             <Music2 />
-            {t.genre}
+            {t.recording ? "Atlas · Electronic" : t.genre}
             <ChevronDown />
           </button>
           {timer}
@@ -329,23 +387,31 @@ function App({ s }: { s: State }) {
           />
           <small>{Math.round(p.volume * 100)}%</small>
         </div>
-        <div className="row modulation">
-          <span>
-            <Activity size={17} /> Modulation
-          </span>
-          <div className="segments">
-            {levels.map((label, i) => (
-              <button
-                type="button"
-                key={label}
-                aria-pressed={i === sound.amount}
-                onClick={() => change({ sound: { ...p.sound, [t.mode]: { ...sound, amount: i } } })}
-              >
-                {label}
-              </button>
-            ))}
+        {t.recording ? (
+          <RecordingProgress
+            key={t.recording}
+            position={s.position}
+            length={atlas[t.recording - 1][1]}
+          />
+        ) : (
+          <div className="row modulation">
+            <span>
+              <Activity size={17} /> Modulation
+            </span>
+            <div className="segments">
+              {levels.map((label, i) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-pressed={i === sound.amount}
+                  onClick={() => change({ sound: { ...p.sound, [t.mode]: { ...sound, amount: i } } })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   )
@@ -430,14 +496,38 @@ function App({ s }: { s: State }) {
               )}
               {page === "Library" && (
                 <>
-                  <h3>Favorites</h3>
-                  {list(s.favorites)}
-                  {!s.favorites.length && (
-                    <p>Click the heart in the player to save a composition here.</p>
+                  {s.atlas && (
+                    <div className="tabs atlas-tabs">
+                      <button type="button" aria-pressed={!saved} onClick={() => showSaved(false)}>
+                        Atlas · 10
+                      </button>
+                      <button type="button" aria-pressed={saved} onClick={() => showSaved(true)}>
+                        Saved &amp; recent
+                      </button>
+                    </div>
                   )}
-                  <h3>Recently played</h3>
-                  {list(s.recents)}
-                  {!s.recents.length && <p>Your sessions will appear here.</p>}
+                  {s.atlas && !saved ? (
+                    <div className="album">
+                      <div className="row">
+                        <h3>Electronic · Deep Work</h3>
+                        <button className="play-album" type="button" onClick={() => play(recordings[0])}>
+                          <Play size={13} fill="currentColor" /> Play all
+                        </button>
+                      </div>
+                      {list(recordings)}
+                    </div>
+                  ) : (
+                    <>
+                      <h3>Favorites</h3>
+                      {list(s.favorites)}
+                      {!s.favorites.length && (
+                        <p>Click the heart in the player to save a composition here.</p>
+                      )}
+                      <h3>Recently played</h3>
+                      {list(s.recents)}
+                      {!s.recents.length && <p>Your sessions will appear here.</p>}
+                    </>
+                  )}
                 </>
               )}
               {page === "Explore" && (
@@ -460,14 +550,26 @@ function App({ s }: { s: State }) {
                             type="button"
                             key={genre}
                             className="card"
-                            onClick={() => play({ ...t, genre, seed: (t.seed % 2000000000) + 1 })}
+                            onClick={() =>
+                              play({
+                                ...t,
+                                recording: undefined,
+                                genre,
+                                seed: (t.seed % 2000000000) + 1,
+                              })
+                            }
                           >
                             <Artwork
                               size="preview"
-                              track={{ ...t, genre, seed: (t.seed % 2000000000) + 1 }}
+                              track={{
+                                ...t,
+                                recording: undefined,
+                                genre,
+                                seed: (t.seed % 2000000000) + 1,
+                              }}
                             />
                             <strong>{genre}</strong>
-                            {genre === t.genre && <AudioLines size={17} />}
+                            {!t.recording && genre === t.genre && <AudioLines size={17} />}
                           </button>
                         ),
                     )}
@@ -487,7 +589,7 @@ function App({ s }: { s: State }) {
             <Artwork size="thumb" track={t} />
             <span>
               {title(t)}
-              <small>{t.genre}</small>
+              <small>{t.recording ? "Atlas · Electronic" : t.genre}</small>
             </span>
             <ChevronUp size={14} />
           </button>
@@ -515,7 +617,11 @@ function App({ s }: { s: State }) {
             </>
           ) : sheet === "Musical style" ? (
             genres.map((g) => (
-              <Choice key={g} on={t.genre === g} click={() => play({ ...t, genre: g })}>
+              <Choice
+                key={g}
+                on={!t.recording && t.genre === g}
+                click={() => play({ ...t, recording: undefined, genre: g })}
+              >
                 {g}
               </Choice>
             ))

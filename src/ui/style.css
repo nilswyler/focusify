@@ -1097,3 +1097,51 @@ aside {
     animation: none;
   }
 }
+.atlas-tabs {
+  grid-template-columns: 1fr 1fr;
+}
+.album > .row {
+  margin: 20px 0 10px;
+}
+.album h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.play-album {
+  background: var(--blue);
+  color: white;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 730;
+  padding: 8px 12px;
+  border-radius: 22px;
+}
+.album .track {
+  padding: 8px;
+  gap: 11px;
+}
+.album .track[aria-current] {
+  color: var(--blue);
+  background: #e9f2ff;
+}
+.album .track small {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.recorded {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.recorded input {
+  width: 100%;
+  display: block;
+  margin-top: 4px;
+}
+.info h1.record-title {
+  font-size: clamp(27px, 3.65vw, 51px);
+  letter-spacing: -0.045em;
+}
+.compact .info h1.record-title {
+  font-size: 27px;
+}
