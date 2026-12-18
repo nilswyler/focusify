@@ -85,7 +85,7 @@ export class Recordings {
       if (this.fade && !this.repeating && audio.duration - audio.currentTime <= this.fade) finish()
     }
     audio.preload = "auto"
-    audio.src = "./atlas/" + String(number).padStart(2, "0") + ".opus"
+    audio.src = `./atlas/${String(number).padStart(2, "0")}.opus`
     return d
   }
   update(m: Mix, serial: number) {

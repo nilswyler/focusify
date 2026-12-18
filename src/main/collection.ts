@@ -9,10 +9,10 @@ export function collection(folder: string) {
   try {
     if (lstatSync(folder).isDirectory())
       for (const track of recordings) {
-        const name = String(track.recording).padStart(2, "0") + ".opus"
+        const name = `${String(track.recording).padStart(2, "0")}.opus`
         const path = join(folder, name)
         const stat = lstatSync(path)
-        if (stat.isFile() && stat.size > 0) files.set("/atlas/" + name, { path, size: stat.size })
+        if (stat.isFile() && stat.size > 0) files.set(`/atlas/${name}`, { path, size: stat.size })
       }
   } catch {
     /* Optional offline collection absent. */
@@ -34,7 +34,7 @@ export function collection(folder: string) {
     if (range) {
       const m = /^bytes=(\d*)-(\d*)$/.exec(range)
       const invalid = () =>
-        new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } })
+        new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } })
       if (!m || (!m[1] && !m[2])) return invalid()
       if (!m[1]) start = Math.max(0, size - Number(m[2]))
       else {

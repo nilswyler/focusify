@@ -39,7 +39,7 @@ test("stream only complete local albums and honor bounded requests", async () =>
   try {
     assert(!collection(dir).available)
     for (const { recording } of recordings)
-      writeFileSync(join(dir, String(recording).padStart(2, "0") + ".opus"), "abcdef")
+      writeFileSync(join(dir, `${String(recording).padStart(2, "0")}.opus`), "abcdef")
     const { available, serve } = collection(dir)
     assert(available)
     const req = (range: string) =>
