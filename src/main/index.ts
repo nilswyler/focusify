@@ -25,6 +25,7 @@ import {
   type Command,
   type State,
 } from "../shared/state"
+import { collection } from "./collection"
 import { observe } from "./duck"
 import { startMenu } from "./menu"
 import { placement } from "./geometry"
@@ -42,7 +43,7 @@ const base = "focusify://app/index.html"
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "focusify",
-    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+    privileges: { standard: true, stream: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   },
 ])
 let state: State
@@ -228,8 +229,17 @@ function start() {
     json = readFileSync(file, "utf8")
   } catch {}
   state = restore(json)
+  const album = collection(join(app.getPath("userData"), "Atlas"))
+  state.atlas = album.available
+  if (!album.available && state.track.recording) {
+    state.track = { ...state.track, recording: undefined }
+    state.position = 0
+    state.warning = "Atlas is unavailable. Switched to generated music."
+  }
   protocol.handle("focusify", (request) => {
     const url = new URL(request.url)
+    if (url.host === "app" && url.pathname.startsWith("/atlas/"))
+      return album.serve(url.pathname, request)
     if (
       url.host !== "app" ||
       !/^\/(?:index\.html|chamber\.pcm|stream\.js|assets\/[\w.-]+\.(js|css|woff2))$/.test(url.pathname)
@@ -249,6 +259,18 @@ function start() {
   })
   ipcMain.on("audio", (e, value) => {
     if (!trusted(e) || e.sender !== audio.webContents) return
+    if (typeof value === "object" && value && state.track.recording && value.serial === state.serial) {
+      if (value.kind === "ended" && state.playing) {
+        if (state.prefs.repeat) act({ seek: 0 })
+        else act("next")
+      }
+      if (value.kind === "failed") {
+        state.playing = false
+        state.warning = "Could not play this recording. Try another track."
+        publish()
+      }
+      if (value.kind === "tick" && state.playing) value = "tick"
+    } else if (state.track.recording && value === "tick") return
     if (value === "loop" && state.prefs.repeat) state.position = 0
     if (value === "tick") {
       const before = phase(state)

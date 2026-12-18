@@ -30,3 +30,27 @@ test("reject invalid track numbers, mismatched metadata and unsafe seeks", () =>
     assert(!command.safeParse({ track: { ...recordings[0], recording } }).success)
   for (const seek of [NaN, -1, 2.5, 2000]) assert(!command.safeParse({ seek }).success)
 })
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs"
+import { join } from "node:path"
+import { tmpdir } from "node:os"
+import { collection } from "../src/main/collection"
+test("stream only complete local albums and honor bounded requests", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "test-album-"))
+  try {
+    assert(!collection(dir).available)
+    for (const { recording } of recordings)
+      writeFileSync(join(dir, String(recording).padStart(2, "0") + ".opus"), "abcdef")
+    const { available, serve } = collection(dir)
+    assert(available)
+    const req = (range: string) =>
+      new Request("focusify://app/atlas/01.opus", { headers: { Range: range } })
+    const res = serve("/atlas/01.opus", req("bytes=1-3"))
+    assert.equal(res.status, 206)
+    assert.equal(await res.text(), "bcd")
+    assert.equal(await serve("/atlas/01.opus", req("bytes=-2")).text(), "ef")
+    assert.equal(serve("/atlas/01.opus", req("bytes=17-")).status, 416)
+    assert.equal(serve("/atlas/../session.json", req("bytes=0-")).status, 404)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
