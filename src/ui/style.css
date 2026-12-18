@@ -1240,3 +1240,37 @@ aside {
 .compact .album .track small {
   font-size: 11.5px;
 }
+
+.album-download {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  border-radius: 18px;
+  background: #eaf3ff;
+  font-size: 14px;
+}
+.album-download > div {
+  flex: 1;
+  min-width: 0;
+}
+.album-download small {
+  display: block;
+  color: #435978;
+}
+.album-download progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: var(--blue);
+  margin-top: 5px;
+}
+.album-download button {
+  color: var(--blue);
+  background: white;
+  font-weight: 750;
+  border-radius: 24px;
+  padding: 7px 12px;
+}

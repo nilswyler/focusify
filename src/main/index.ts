@@ -11,7 +11,7 @@ import {
   session,
   type IpcMainEvent,
 } from "electron"
-import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs"
+import { readFileSync, writeFileSync, renameSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
@@ -26,6 +26,7 @@ import {
   type Command,
   type State,
 } from "../shared/state"
+import { AlbumError, downloadAlbum } from "./download"
 import { collection } from "./collection"
 import { observe } from "./duck"
 import { startMenu } from "./menu"
@@ -47,6 +48,9 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, stream: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   },
 ])
+const albumPath = join(app.getPath("userData"), "Atlas")
+let album: ReturnType<typeof collection>
+let transfer: AbortController | undefined
 let state: State
 let menu: ReturnType<typeof startMenu> | undefined
 let main: BrowserWindow, pop: BrowserWindow, audio: BrowserWindow
@@ -122,7 +126,68 @@ function shortcuts() {
     state.warning = `Shortcut unavailable · ${key}`
   }
 }
+function openAlbum() {
+  if (!album.available || state.atlas) return
+  state.playing = false
+  state.download = undefined
+  state.downloadPaused = undefined
+  activateLibrary(state)
+  // Recreate the audio context at the recording sample rate.
+  audio.reload()
+  publish(true)
+}
+
+async function fetchAlbum() {
+  if (transfer || album.available || quitting) return
+  const controller = new AbortController()
+  transfer = controller
+  state.downloadPaused = undefined
+  state.download = { status: "loading", percent: 0 }
+  publish(true)
+  try {
+    await downloadAlbum(
+      albumPath,
+      (percent) => {
+        if (!controller.signal.aborted && state.download) {
+          state.download.percent = percent
+          publish()
+        }
+      },
+      controller.signal,
+    )
+    if (controller.signal.aborted) return
+    album = collection(albumPath)
+    if (!album.available) throw new AlbumError("Check your Atlas folder")
+    if (state.playing) {
+      state.download = { status: "ready", percent: 100 }
+      publish()
+    } else openAlbum()
+  } catch (error) {
+    if (quitting) return
+    const percent = state.download?.percent ?? 0
+    state.download = controller.signal.aborted
+      ? { status: "paused", percent }
+      : {
+          status: "error",
+          percent,
+          message: error instanceof AlbumError ? error.message : "Couldn’t download Atlas",
+        }
+    publish(true)
+  } finally {
+    transfer = undefined
+  }
+}
 function act(c: Command) {
+  if (c === "download") return void fetchAlbum()
+  if (c === "openAlbum") return openAlbum()
+  if (c === "pauseDownload") {
+    if (transfer) {
+      state.downloadPaused = true
+      transfer.abort()
+      publish(true)
+    }
+    return
+  }
   if (c === "show") return openMain()
   if (c === "settings") return openMain(true)
   if (c === "popup") return popup()
@@ -230,14 +295,14 @@ function start() {
     json = readFileSync(file, "utf8")
   } catch {}
   state = restore(json)
-  const album = collection(join(app.getPath("userData"), "Atlas"))
-  if (album.available || state.queue || !existsSync(join(root, "stream.js"))) activateLibrary(state)
-  if (!album.available && state.atlas) {
-    state.warning = "The offline library is incomplete. Restore the music files and restart Focusify."
-  } else if (!album.available && state.track.recording) {
-    state.track = { ...state.track, recording: undefined }
-    state.position = 0
-    state.warning = "Atlas is unavailable. Switched to generated music."
+  album = collection(albumPath)
+  if (album.available) activateLibrary(state)
+  else {
+    if (state.track.recording) {
+      state.track = restore("").track
+      state.position = 0
+    }
+    if (state.downloadPaused) state.download = { status: "paused", percent: 0 }
   }
   protocol.handle("focusify", (request) => {
     const url = new URL(request.url)
@@ -341,6 +406,12 @@ function start() {
   )
   shortcuts()
   configure()
+  if (
+    !album.available &&
+    !state.downloadPaused &&
+    (!isTest || process.env.FOCUSIFY_TEST_DOWNLOAD === "1")
+  )
+    void fetchAlbum()
   powerMonitor.on("resume", () => {
     audio.webContents.send("wake")
     restartDetector()
@@ -352,6 +423,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on("before-quit", () => {
   quitting = true
+  transfer?.abort()
   clearTimeout(refresh)
   menu?.stop()
   monitor?.()

@@ -97,6 +97,7 @@ export const disk = z.object({
     })),
   track: savedTrack,
   queue: queue.optional(),
+  downloadPaused: z.boolean().optional(),
   recents: history,
   favorites: history,
   elapsed: z.int().nonnegative(),
@@ -106,6 +107,7 @@ export const disk = z.object({
 export type Saved = z.infer<typeof disk>
 export type Runtime = {
   atlas: boolean
+  download?: { status: "loading" | "paused" | "error" | "ready"; percent: number; message?: string }
   serial: number
   playing: boolean
   ducked: boolean
@@ -205,6 +207,9 @@ export const command = z.union([
     "reset",
     "popup",
     "dismiss",
+    "download",
+    "pauseDownload",
+    "openAlbum",
   ]),
   z
     .object({ track, queue: queue.optional() })
