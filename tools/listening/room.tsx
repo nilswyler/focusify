@@ -1,3 +1,4 @@
+import { ratingsStore, empty, type Recording, type Reaction, type Ratings } from "./ratings"
 import { useState, useEffect, useRef } from "react"
 import { createRoot } from "react-dom/client"
 import {
@@ -28,24 +29,6 @@ import { Artwork } from "../../src/ui/artwork"
 import { levels, type Track } from "../../src/shared/catalog"
 import { connectPulse, focusPulse } from "./pulse"
 import { localAudio } from "./local-audio"
-type Recording = {
-  id: string
-  excerptSeconds?: number
-  title: string
-  description: string
-  style: string
-  bpm?: number
-  artist?: string
-  moods?: string[]
-  activities?: string[]
-  kind?: "Music" | "Nature"
-  file: string
-  stereo?: { file: string }
-  variant?: "width" | "motion" | "voices" | "arrangement"
-  seconds: number
-  wave: number[]
-  credits: { link: string; who: string }[]
-}
 declare const PLAYLIST: Recording[]
 const tracks = PLAYLIST
 const recordings = Boolean(tracks[0]?.artist)
@@ -78,9 +61,6 @@ const moods = [...new Set(tracks.flatMap((t) => t.moods ?? []))].sort()
 function matchesActivity(t: Recording, mode: string) {
   return !mode || t.activities?.includes(mode)
 }
-type Reaction = { stars: number; note: string }
-type Ratings = Record<string, Reaction>
-const empty: Reaction = { stars: 0, note: "" }
 const filters =
   recordings && !comparison && !arrangements
     ? ["All", "Unrated", "Rated", "Top rated", "30+ min"]
@@ -89,31 +69,7 @@ const filters =
 const clipStart = (t: Recording) =>
   Math.max(0, Math.min(t.excerptSeconds ?? t.seconds * 0.42, t.seconds - 30))
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`
-function clean(raw: unknown) {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid ratings")
-  const saved: Ratings = {}
-  for (const [id, r] of Object.entries(raw)) {
-    if (
-      !tracks.some((t) => id === t.id) ||
-      !r ||
-      !Number.isInteger(r.stars) ||
-      r.stars < 0 ||
-      r.stars > 5 ||
-      typeof r.note !== "string" ||
-      r.note.length > 700
-    )
-      throw Error("Invalid track rating")
-    saved[id] = { stars: r.stars, note: r.note }
-  }
-  return saved
-}
-function restore() {
-  try {
-    return { data: clean(JSON.parse(localStorage.getItem(storageKey) || "{}")), writable: true }
-  } catch {
-    return { data: {} as Ratings, writable: false }
-  }
-}
+const { clean, restore } = ratingsStore(tracks, storageKey)
 const initial = restore()
 const demo: Track[] = tracks.map((t, index) => ({
   mode: "Focus",
