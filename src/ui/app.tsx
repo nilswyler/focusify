@@ -45,7 +45,9 @@ import "./style.css"
 import {
   activities,
   atlas,
-  recordings,
+  matching,
+  libraryGenres,
+  type Filter,
   genres,
   levels,
   modes,
@@ -57,6 +59,7 @@ import { phase, clock, same, streak, type State } from "../shared/state"
 import { change, Choice, dispatch, Icon, Sheet } from "./controls"
 import { Artwork } from "./artwork"
 import { Brand, Headphones } from "./brand"
+import { Collection, Discover } from "./library"
 import { Settings } from "./settings"
 const compact = location.hash === "#popup"
 const pages = ["Start", "Library", "Explore", "Settings"] as const
@@ -169,7 +172,15 @@ const icons = {
 }
 const timecode = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-function RecordingProgress({ position, length }: { position: number; length: number }) {
+function RecordingProgress({
+  position,
+  length,
+  label,
+}: {
+  position: number
+  length: number
+  label: string
+}) {
   const [drag, preview] = useState<number>()
   const value = drag ?? Math.min(position, length - 1)
   function commit(n: number) {
@@ -180,7 +191,7 @@ function RecordingProgress({ position, length }: { position: number; length: num
     <div className="modulation recorded">
       <div className="row">
         <span>{timecode(value)}</span>
-        <span>Atlas · Evolving E</span>
+        <span>{label}</span>
         <span>{timecode(length)}</span>
       </div>
       <input
@@ -206,6 +217,7 @@ function RecordingProgress({ position, length }: { position: number; length: num
 }
 function App({ s }: { s: State }) {
   const [page, setPage] = useState<Page>(s.atlas ? "Library" : "Start")
+  const [filter, setFilter] = useState<Filter>({})
   const [saved, showSaved] = useState(false)
   const [expanded, expand] = useState(compact)
   const [mode, select] = useState<Mode>(s.track.mode)
@@ -222,11 +234,17 @@ function App({ s }: { s: State }) {
     expand(false)
     show("")
   }
-  function play(track: Track) {
+  function play(track: Track, items?: Track[]) {
     select(track.mode)
-    dispatch({ track })
+    dispatch({ track, queue: items?.flatMap((x) => (x.recording ? [x.recording] : [])) })
     show("")
     if (compact) expand(true)
+  }
+  function playSelection(f: Filter) {
+    const choices = matching(f)
+    if (!choices.length) return
+    const current = choices.findIndex((x) => same(x, t))
+    play(choices[(current + 1) % choices.length], choices)
   }
   function start(m: Mode, i: number) {
     const presets = {
@@ -236,28 +254,30 @@ function App({ s }: { s: State }) {
       Meditate: [1, 7, 0],
     }
     const activity = activities[m][i]
+    if (s.atlas) return playSelection({ activity })
     play({ mode: m, activity, genre: genres[presets[m][i]], seed: Math.floor(Math.random() * 2e9) + 1 })
   }
   function list(items: Track[]) {
     return items
-      .filter((x) => s.atlas || !x.recording)
+      .filter((x) => s.atlas === Boolean(x.recording))
       .map((x) => (
         <button
           type="button"
           key={JSON.stringify(x)}
           className="track"
           aria-current={same(x, t) ? "true" : undefined}
-          onClick={() => play(x)}
+          onClick={() => play(x, s.atlas ? items : undefined)}
         >
           <Artwork size="thumb" track={x} />
           <span>
             {title(x)}
             <small>
               {x.recording
-                ? `Atlas · ${atlas[x.recording - 1][2]} BPM · ${timecode(atlas[x.recording - 1][1])}`
+                ? [x.genre, ...atlas[x.recording - 1].slice(4, 6)].join(" · ")
                 : `${x.activity} · ${x.genre}`}
             </small>
           </span>
+          {x.recording && <small className="duration">{timecode(atlas[x.recording - 1][1])}</small>}
           {same(x, t) && s.playing ? <AudioLines size={18} /> : <Play size={16} />}
         </button>
       ))
@@ -281,6 +301,9 @@ function App({ s }: { s: State }) {
     window.addEventListener("keydown", keys)
     return () => window.removeEventListener("keydown", keys)
   }, [])
+  useEffect(() => {
+    select(t.mode)
+  }, [t.mode])
   const timer = (
     <button
       type="button"
@@ -348,7 +371,7 @@ function App({ s }: { s: State }) {
         <div className="row details">
           <button type="button" onClick={() => show("Musical style")}>
             <Music2 />
-            {t.recording ? "Atlas · Electronic" : t.genre}
+            {t.genre}
             <ChevronDown />
           </button>
           {timer}
@@ -391,6 +414,7 @@ function App({ s }: { s: State }) {
           <RecordingProgress
             key={t.recording}
             position={s.position}
+            label={atlas[t.recording - 1].slice(4, 6).join(" · ")}
             length={atlas[t.recording - 1][1]}
           />
         ) : (
@@ -499,7 +523,7 @@ function App({ s }: { s: State }) {
                   {s.atlas && (
                     <div className="tabs atlas-tabs">
                       <button type="button" aria-pressed={!saved} onClick={() => showSaved(false)}>
-                        Atlas · 10
+                        Tracks
                       </button>
                       <button type="button" aria-pressed={saved} onClick={() => showSaved(true)}>
                         Saved &amp; recent
@@ -507,15 +531,7 @@ function App({ s }: { s: State }) {
                     </div>
                   )}
                   {s.atlas && !saved ? (
-                    <div className="album">
-                      <div className="row">
-                        <h3>Electronic · Deep Work</h3>
-                        <button className="play-album" type="button" onClick={() => play(recordings[0])}>
-                          <Play size={13} fill="currentColor" /> Play all
-                        </button>
-                      </div>
-                      {list(recordings)}
-                    </div>
+                    <Collection filter={filter} setFilter={setFilter} play={play} list={list} />
                   ) : (
                     <>
                       <h3>Favorites</h3>
@@ -530,7 +546,16 @@ function App({ s }: { s: State }) {
                   )}
                 </>
               )}
-              {page === "Explore" && (
+              {page === "Explore" && s.atlas && (
+                <Discover
+                  open={(f) => {
+                    setFilter(f)
+                    showSaved(false)
+                    go("Library")
+                  }}
+                />
+              )}
+              {page === "Explore" && !s.atlas && (
                 <>
                   <input
                     type="search"
@@ -589,7 +614,7 @@ function App({ s }: { s: State }) {
             <Artwork size="thumb" track={t} />
             <span>
               {title(t)}
-              <small>{t.recording ? "Atlas · Electronic" : t.genre}</small>
+              <small>{t.genre}</small>
             </span>
             <ChevronUp size={14} />
           </button>
@@ -616,11 +641,13 @@ function App({ s }: { s: State }) {
               ))}
             </>
           ) : sheet === "Musical style" ? (
-            genres.map((g) => (
+            (s.atlas ? libraryGenres : genres).map((g) => (
               <Choice
                 key={g}
-                on={!t.recording && t.genre === g}
-                click={() => play({ ...t, recording: undefined, genre: g })}
+                on={t.genre === g}
+                click={() =>
+                  s.atlas ? playSelection({ genre: g }) : play({ ...t, recording: undefined, genre: g })
+                }
               >
                 {g}
               </Choice>

@@ -78,7 +78,13 @@ export function Settings({ s }: { s: State }) {
             ))}
           </select>
         </label>
-        <Toggle name="Wider stereo" value={p.wideStereo} set={(wideStereo) => change({ wideStereo })} />
+        {!s.atlas && (
+          <Toggle
+            name="Wider stereo"
+            value={p.wideStereo}
+            set={(wideStereo) => change({ wideStereo })}
+          />
+        )}
       </div>
       <h3>Desktop</h3>
       <div className="group">
@@ -149,39 +155,44 @@ export function Settings({ s }: { s: State }) {
                     : "Ready to check levels when another app plays audio. Allow system audio access if macOS asks."}
         </p>
       )}
-      <h3>Modulation</h3>
-      <div className="group">
-        <label className="row field">
-          Activity
-          <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-            {modes.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </label>
-        <NumberField
-          key={`${mode}hz`}
-          name="Rate (Hz)"
-          value={pulse.hz}
-          min={0.25}
-          max={24}
-          step={0.25}
-          set={(hz) => sound({ hz })}
-        />
-        <NumberField
-          key={`${mode}depth`}
-          name="Maximum depth (%)"
-          min={1}
-          value={Math.round(pulse.depth * 100)}
-          max={60}
-          set={(x) => sound({ depth: x / 100 })}
-        />
-      </div>
-      <p>
-        {mode} · {levels[pulse.amount]} · {Number((100 * modulation(pulse).depth).toFixed(1))}% depth at{" "}
-        {pulse.hz} Hz. High uses the full depth, Medium uses two thirds and Low uses one third. Off
-        removes the pulse.
-      </p>
+      {!s.atlas && (
+        <>
+          {" "}
+          <h3>Modulation</h3>
+          <div className="group">
+            <label className="row field">
+              Activity
+              <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+                {modes.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+            <NumberField
+              key={`${mode}hz`}
+              name="Rate (Hz)"
+              value={pulse.hz}
+              min={0.25}
+              max={24}
+              step={0.25}
+              set={(hz) => sound({ hz })}
+            />
+            <NumberField
+              key={`${mode}depth`}
+              name="Maximum depth (%)"
+              min={1}
+              value={Math.round(pulse.depth * 100)}
+              max={60}
+              set={(x) => sound({ depth: x / 100 })}
+            />
+          </div>
+          <p>
+            {mode} · {levels[pulse.amount]} · {Number((100 * modulation(pulse).depth).toFixed(1))}% depth
+            at {pulse.hz} Hz. High uses the full depth, Medium uses two thirds and Low uses one third.
+            Off removes the pulse.
+          </p>
+        </>
+      )}
       <h3>Global shortcuts</h3>
       <div className="group">
         {Object.entries(actions).map(([k, name]) => {
