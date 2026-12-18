@@ -1,18 +1,26 @@
-import { createReadStream, lstatSync } from "node:fs"
+import {
+  closeSync,
+  constants,
+  createReadStream,
+  fstatSync,
+  lstatSync,
+  openSync,
+  type Stats,
+} from "node:fs"
 import { join } from "node:path"
 import { Readable } from "node:stream"
 import { recordings } from "../shared/catalog"
 
 // The renderer can only address a numbered member of this local collection.
 export function collection(folder: string) {
-  const files = new Map<string, { path: string; size: number }>()
+  const files = new Map<string, { path: string; stat: Stats }>()
   try {
     if (lstatSync(folder).isDirectory())
       for (const track of recordings) {
         const name = `${String(track.recording).padStart(2, "0")}.opus`
         const path = join(folder, name)
         const stat = lstatSync(path)
-        if (stat.isFile() && stat.size > 0) files.set(`/atlas/${name}`, { path, size: stat.size })
+        if (stat.isFile() && stat.size > 0) files.set(`/atlas/${name}`, { path, stat })
       }
   } catch {
     /* Optional offline collection absent. */
@@ -22,7 +30,8 @@ export function collection(folder: string) {
     const item = files.get(name)
     if (!available || !item || !["GET", "HEAD"].includes(request.method))
       return new Response(null, { status: 404 })
-    const { path, size } = item
+    const { path, stat } = item
+    const { size } = stat
     const range = request.headers.get("range")
     const headers = new Headers({
       "Content-Type": "audio/ogg",
@@ -45,12 +54,30 @@ export function collection(folder: string) {
       headers.set("Content-Range", `bytes ${start}-${end}/${size}`)
     }
     headers.set("Content-Length", String(end - start + 1))
-    return new Response(
-      request.method === "HEAD"
-        ? null
-        : (Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream),
-      { status: range ? 206 : 200, headers },
-    )
+    const init = { status: range ? 206 : 200, headers }
+    // Check the open descriptor and stream from that same file, even if the
+    // album is moved or replaced while the player is running.
+    let fd: number | undefined
+    try {
+      fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+      const current = fstatSync(fd)
+      if (
+        !current.isFile() ||
+        current.dev !== stat.dev ||
+        current.ino !== stat.ino ||
+        current.size !== size ||
+        current.mtimeMs !== stat.mtimeMs
+      )
+        return new Response(null, { status: 404 })
+      if (request.method === "HEAD") return new Response(null, init)
+      const stream = createReadStream(path, { fd, start, end })
+      fd = undefined // The read stream owns the descriptor.
+      return new Response(Readable.toWeb(stream) as ReadableStream, init)
+    } catch {
+      return new Response(null, { status: 404 })
+    } finally {
+      if (fd !== undefined) closeSync(fd)
+    }
   }
   return { available, serve }
 }

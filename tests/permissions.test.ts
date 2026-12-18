@@ -22,3 +22,29 @@ test("audio reports must identify a valid event and playback serial", () => {
   ])
     assert(!audioReport.safeParse(value).success)
 })
+
+import { mkdtempSync, readdirSync, rmSync, statSync, symlinkSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { loadSession, saveSession } from "../src/main/session"
+
+test("save private session snapshots without following links", () => {
+  const dir = mkdtempSync(join(tmpdir(), "focusify-session-"))
+  try {
+    const file = join(dir, "session.json")
+    const link = join(dir, "link")
+    const state = loadSession(file)
+    state.prefs.volume = 0.19
+    saveSession(file, state)
+    assert.equal(statSync(file).mode & 0o777, 0o600)
+    symlinkSync(file, link)
+    assert.notEqual(loadSession(link).prefs.volume, 0.19)
+    state.prefs.volume = 0.65
+    saveSession(link, state)
+    assert.equal(loadSession(file).prefs.volume, 0.19)
+    assert.equal(loadSession(link).prefs.volume, 0.65)
+    assert.deepEqual(readdirSync(dir).sort(), ["link", "session.json"])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

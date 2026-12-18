@@ -13,20 +13,10 @@ import {
   session,
   type IpcMainEvent,
 } from "electron"
-import { readFileSync, writeFileSync, renameSync } from "node:fs"
+import { loadSession, saveSession } from "./session"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import {
-  apply,
-  command,
-  clock,
-  phase,
-  disk,
-  restore,
-  tick,
-  type Command,
-  type State,
-} from "../shared/state"
+import { apply, command, clock, phase, tick, type Command, type State } from "../shared/state"
 import { observe } from "./duck"
 import { startMenu } from "./menu"
 import { placement } from "./geometry"
@@ -58,8 +48,7 @@ let quitting = false,
 function save() {
   if (!state) return
   try {
-    writeFileSync(`${file}.tmp`, JSON.stringify(disk.parse(state)), { mode: 0o600 })
-    renameSync(`${file}.tmp`, file)
+    saveSession(file, state)
   } catch {
     state.warning = "Could not save to Application Support."
   }
@@ -175,11 +164,7 @@ function trusted(e: IpcMainEvent) {
   }
 }
 function start() {
-  let json = ""
-  try {
-    json = readFileSync(file, "utf8")
-  } catch {}
-  state = restore(json)
+  state = loadSession(file)
   library = createLibrary(albumPath, state, publish, () => audio.reload())
   protocol.handle("focusify", (request) => {
     const url = new URL(request.url)

@@ -38,7 +38,7 @@ test("reject invalid track numbers, mismatched metadata and unsafe seeks", () =>
     assert(!command.safeParse({ track: { ...recordings[0], recording } }).success)
   for (const seek of [NaN, -1, 2.5, 2000]) assert(!command.safeParse({ seek }).success)
 })
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs"
+import { mkdtempSync, writeFileSync, rmSync, symlinkSync, renameSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { collection } from "../src/main/collection"
@@ -58,6 +58,14 @@ test("stream only complete local albums and honor bounded requests", async () =>
     assert.equal(await serve("/atlas/01.opus", req("bytes=-2")).text(), "ef")
     assert.equal(serve("/atlas/01.opus", req("bytes=17-")).status, 416)
     assert.equal(serve("/atlas/../session.json", req("bytes=0-")).status, 404)
+    const first = join(dir, "01.opus")
+    renameSync(first, join(dir, "original"))
+    writeFileSync(first, "abcdef")
+    assert.equal(serve("/atlas/01.opus", req("bytes=0-")).status, 404)
+    rmSync(first)
+    symlinkSync(join(dir, "original"), first)
+    assert.equal(serve("/atlas/01.opus", req("bytes=0-")).status, 404)
+    assert(!collection(dir).available)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
