@@ -36,7 +36,9 @@ export function tempo(t: Track) {
       { Motivation: 1.14, Learning: 0.91, Creativity: 1.05, "Deep Sleep": 0.9 } as Record<string, number>
     )[t.activity] ?? 1
   return Math.round(
-    ([83, 63, 78, 108, 74, 82, 88, 70][genres.indexOf(t.genre)] + (hash(t.seed) % 9) - 4) *
+    ([83, 63, 78, 108, 74, 82, 88, 70][genres.findIndex((g) => g === t.genre)] +
+      (hash(t.seed) % 9) -
+      4) *
       energy *
       accent,
   )
@@ -47,7 +49,7 @@ export function bar(t: Track, index: number): Event[] {
   const random = (i: number) => hash(Math.imul(t.seed, 719) + i) / 4294967296
   let counter = 10000 + index * 512
   const roll = () => random(counter++)
-  const g = genres.indexOf(t.genre)
+  const g = genres.findIndex((g) => g === t.genre)
   const quiet = t.mode === "Sleep" || t.mode === "Meditate"
   const movement = Math.floor(index / 64)
   const phrase = Math.floor(index / 8)

@@ -136,7 +136,7 @@ export class Engine {
     public wideStereo = true,
   ) {
     const beat = 60 / tempo(track),
-      g = genres.indexOf(track.genre)
+      g = genres.findIndex((g) => g === track.genre)
     this.framesPerBar = rate * beat * 4
     this.barIndex = Math.floor((offset * rate) / this.framesPerBar)
     this.frame = Math.round(this.barIndex * this.framesPerBar)

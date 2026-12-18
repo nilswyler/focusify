@@ -1,3 +1,7 @@
+import { atlas } from "./collection"
+export { atlas }
+export const libraryGenres = [...new Set(atlas.map((row) => row[3]))].sort()
+export const moods = [...new Set(atlas.flatMap((row) => [row[4], row[5]]))].sort()
 export const modes = ["Focus", "Relax", "Sleep", "Meditate"] as const
 export type Mode = (typeof modes)[number]
 export const genres = [
@@ -10,7 +14,7 @@ export const genres = [
   "Classical",
   "Nature",
 ] as const
-export type Genre = (typeof genres)[number]
+export type Genre = (typeof genres)[number] | (typeof libraryGenres)[number]
 export const levels = ["Off", "Low", "Medium", "High"] as const
 export const activities = {
   Focus: ["Deep Work", "Motivation", "Creativity", "Learning", "Light Work"],
@@ -60,28 +64,38 @@ export function hash(n: number) {
   x = Math.imul(x ^ (x >>> 15), 0x846ca68b)
   return (x ^ (x >>> 16)) >>> 0
 }
-// This optional collection is installed separately in the user's local profile.
-export const atlas = [
-  ["Copper Meridian", 1041, 118],
-  ["Holograph", 1079, 121],
-  ["Slipstream Index", 1033, 119],
-  ["Milk Glass", 1132, 95],
-  ["Ember Line", 1133, 122],
-  ["Cloud Maths", 1078, 114],
-  ["Midnight Exchange", 1115, 124],
-  ["Kinetic Bloom", 1097, 126],
-  ["The Wire Garden", 1097, 105],
-  ["Light Conveyor", 1152, 120],
-] as const
-export const recordings: Track[] = atlas.map((_, index) => ({
-  mode: "Focus",
-  activity: "Deep Work",
-  genre: "Ambient electronic",
-  seed: 10031 + index * 273,
-  recording: index + 1,
-}))
+export const recordings = atlas.map((row, index) => {
+  const activity = row[6]
+  const mode = modes.find((m) => activities[m].includes(activity))
+  if (!mode) throw new Error(`Unknown activity: ${activity}`)
+  return { mode, activity, genre: row[3], seed: 10031 + index * 273, recording: index + 1 }
+})
+export type Recording = (typeof recordings)[number]
+export type Filter = {
+  kind?: "Music" | "Nature"
+  genre?: string
+  mood?: string
+  activity?: string
+  query?: string
+}
+export function matching({ kind, genre, mood, activity, query }: Filter) {
+  const words = query?.toLowerCase().trim().split(/\s+/) ?? []
+  return recordings.filter((t) => {
+    const [name, , , style, a, b] = atlas[t.recording - 1]
+    const type = atlas[t.recording - 1][2] === null ? "Nature" : "Music"
+    if (
+      (kind && type !== kind) ||
+      (genre && style !== genre) ||
+      (mood && mood !== a && mood !== b) ||
+      (activity && t.activity !== activity)
+    )
+      return false
+    const text = [name, type, style, a, b, t.mode, t.activity].join(" ").toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
+}
 export function title(t: Track) {
   if (t.recording) return atlas[t.recording - 1][0]
-  const id = hash(t.seed + genres.indexOf(t.genre) * 73)
+  const id = hash(t.seed + genres.findIndex((g) => g === t.genre) * 73)
   return `${first[id % 16]} ${last[(id >>> 8) % 16]}`
 }

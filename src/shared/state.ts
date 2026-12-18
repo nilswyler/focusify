@@ -1,17 +1,21 @@
 import { focusPreset, modulation } from "./modulation"
 import { z } from "zod"
-import { activities, atlas, genres, modes, recordings, type Track } from "./catalog"
+import { activities, atlas, genres, libraryGenres, modes, recordings, type Track } from "./catalog"
 const mode = z.enum(modes)
 const track = z
   .object({
     mode,
-    genre: z.enum(genres),
+    genre: z.enum([...genres, ...libraryGenres]),
     activity: z.string().max(48),
     recording: z.int().min(1).max(atlas.length).optional(),
     seed: z.int().min(1).max(2147483647),
   })
   .refine((t) => activities[t.mode].includes(t.activity))
-  .refine((t) => !t.recording || recordings.some((x) => same(t, x)))
+  .refine((t) =>
+    t.recording
+      ? Boolean(recordings[t.recording - 1]) && same(t, recordings[t.recording - 1])
+      : genres.some((g) => g === t.genre),
+  )
 const pulse = z.object({
   hz: z.number().min(0.25).max(24),
   amount: z.int().min(0).max(3),
@@ -56,7 +60,28 @@ const preferences = z
   })
   .strict()
 export type Prefs = z.infer<typeof preferences>
-const history = z.array(track).max(100)
+// Earlier sessions tagged the first ten recordings as Ambient electronic.
+const savedTrack = z.preprocess((value) => {
+  if (
+    typeof value === "object" &&
+    value &&
+    "recording" in value &&
+    typeof value.recording === "number" &&
+    value.recording <= 10 &&
+    "genre" in value &&
+    value.genre === "Ambient electronic" &&
+    "seed" in value &&
+    recordings[value.recording - 1]?.seed === value.seed
+  )
+    return recordings[value.recording - 1]
+  return value
+}, track)
+const history = z.array(savedTrack).max(100)
+const queue = z
+  .array(z.int().min(1).max(atlas.length))
+  .nonempty()
+  .max(atlas.length)
+  .refine((q) => new Set(q).size === q.length)
 export const disk = z.object({
   tuning: z.literal(2).optional(),
   prefs: preferences
@@ -70,7 +95,8 @@ export const disk = z.object({
       ...prefs,
       wideStereo: prefs.wideStereo ?? headphones ?? true,
     })),
-  track,
+  track: savedTrack,
+  queue: queue.optional(),
   recents: history,
   favorites: history,
   elapsed: z.int().nonnegative(),
@@ -180,7 +206,10 @@ export const command = z.union([
     "popup",
     "dismiss",
   ]),
-  z.object({ track }),
+  z
+    .object({ track, queue: queue.optional() })
+    .strict()
+    .refine(({ track, queue }) => !queue || (!!track.recording && queue.includes(track.recording))),
   z.object({ seek: z.int().min(0).max(1800) }).strict(),
   z.object({ prefs: preferences.partial() }),
 ])
@@ -193,6 +222,19 @@ export const same = (a: Track, b: Track) =>
   a.activity === b.activity
 function remember(list: Track[], t: Track) {
   return [t, ...list.filter((x) => !same(x, t))].slice(0, 100)
+}
+const all = recordings.map((t) => t.recording)
+export function useLibrary(s: State) {
+  s.atlas = true
+  if (!s.track.recording) {
+    s.track = recordings[0]
+    s.position = 0
+    s.elapsed = 0
+    s.completed = false
+  }
+  if (!s.queue?.includes(s.track.recording ?? 1)) s.queue = all
+  s.favorites = s.favorites.filter((t) => t.recording)
+  s.recents = s.recents.filter((t) => t.recording)
 }
 export function apply(s: State, c: Command) {
   if (typeof c === "object" && "seek" in c) {
@@ -210,17 +252,22 @@ export function apply(s: State, c: Command) {
     s.prefs = { ...s.prefs, ...c.prefs }
   } else if (typeof c === "object" || c === "previous" || c === "next") {
     const fresh = typeof c === "object"
-    if (fresh && c.track.recording && !s.atlas) return
+    if (fresh && Boolean(c.track.recording) !== s.atlas) return
     s.serial++
-    s.track = fresh
-      ? c.track
-      : s.track.recording && s.atlas
-        ? recordings[(s.track.recording - 1 + (c === "next" ? 1 : -1) + atlas.length) % atlas.length]
-        : {
-            ...s.track,
-            recording: undefined,
-            seed: ((s.track.seed - 1 + (c === "next" ? 1 : 2147483646)) % 2147483647) + 1,
-          }
+    if (fresh) {
+      s.track = c.track
+      if (s.atlas) s.queue = c.queue ?? all
+    } else if (s.atlas) {
+      const ids = s.queue ?? all
+      const current = ids.indexOf(s.track.recording ?? 1)
+      const next = (current + (c === "next" ? 1 : -1) + ids.length) % ids.length
+      s.track = recordings[ids[next] - 1]
+    } else {
+      s.track = {
+        ...s.track,
+        seed: ((s.track.seed - 1 + (c === "next" ? 1 : 2147483646)) % 2147483647) + 1,
+      }
+    }
     s.position = 0
     if (fresh) {
       s.elapsed = 0

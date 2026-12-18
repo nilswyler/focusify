@@ -1,7 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { atlas, recordings, title } from "../src/shared/catalog"
-import { apply, command, disk, restore, same, tick } from "../src/shared/state"
+import {
+  activities,
+  atlas,
+  libraryGenres,
+  matching,
+  moods,
+  recordings,
+  title,
+} from "../src/shared/catalog"
+import { apply, command, disk, restore, same, tick, useLibrary } from "../src/shared/state"
 test("local collection selection, next, previous, timer, favorites and resume", () => {
   const s = restore("")
   apply(s, { track: recordings[0] })
@@ -12,7 +20,7 @@ test("local collection selection, next, previous, timer, favorites and resume", 
   assert(s.playing)
   tick(s)
   apply(s, "previous")
-  assert.equal(title(s.track), "Light Conveyor")
+  assert.equal(title(s.track), "Across the Moor")
   apply(s, "next")
   assert.equal(title(s.track), "Copper Meridian")
   apply(s, "next")
@@ -53,4 +61,60 @@ test("stream only complete local albums and honor bounded requests", async () =>
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+test("100 titles cover each genre, mood and session", () => {
+  assert.equal(new Set(recordings.map(title)).size, 100)
+  assert.equal(libraryGenres.length, 20)
+  assert.equal(moods.length, 23)
+  for (const activity of Object.values(activities).flat()) assert(matching({ activity }).length >= 2)
+  for (const mood of moods) assert(matching({ mood }).length)
+  for (const genre of libraryGenres) assert(matching({ genre }).length)
+  assert.equal(matching({ kind: "Nature" }).length, 16)
+  assert.equal(matching({ kind: "Music" }).length, 84)
+  assert.equal(matching({ genre: "Electronic" }).length, 20)
+  assert.equal(matching({ genre: "Chimes & Bowls" }).length, 8)
+  assert.equal(matching({ genre: "Drone" }).length, 8)
+  assert.deepEqual(matching({ query: "  meridian driving ", mood: "Hopeful", kind: "Music" }), [
+    recordings[0],
+  ])
+  assert.equal(matching({ query: "meridian", kind: "Nature" }).length, 0)
+  for (const [, duration] of atlas) assert(duration >= 900 && duration <= 1800)
+})
+test("migrate old trial tags and hide generated tracks, retaining playback and preferences", () => {
+  const legacy = restore("")
+  const trial = { ...recordings[3], genre: "Ambient electronic" as const, activity: "Deep Work" }
+  const old = legacy.track
+  legacy.recents = [old, trial]
+  legacy.favorites = [trial, old]
+  legacy.track = trial
+  legacy.position = 347
+  legacy.prefs.volume = 0.73
+  const s = restore(JSON.stringify(legacy))
+  useLibrary(s)
+  assert.equal(s.position, 347)
+  assert.equal(s.prefs.volume, 0.73)
+  assert.deepEqual(s.favorites, [recordings[3]])
+  assert.deepEqual(s.recents, [recordings[3]])
+  apply(s, { track: old })
+  assert.deepEqual(s.track, recordings[3])
+  const start = restore("")
+  useLibrary(start)
+  assert.deepEqual(start.track, recordings[0])
+})
+test("filtered queues wrap within the selection, including after restart", () => {
+  const s = restore("")
+  useLibrary(s)
+  const selected = matching({ genre: "Rain" })
+  const queue = selected.map((t) => t.recording)
+  for (const invalid of [[], [1], [-1, ...queue], [...queue, ...queue], [...queue, 101]])
+    assert(!command.safeParse({ track: selected[0], queue: invalid }).success)
+  apply(s, command.parse({ track: selected[0], queue }))
+  apply(s, "previous")
+  assert.deepEqual(s.track, selected.at(-1))
+  const next = restore(JSON.stringify(disk.parse(s)))
+  useLibrary(next)
+  apply(next, "next")
+  assert.deepEqual(next.track, selected[0])
+  apply(next, "next")
+  assert.deepEqual(next.track, selected[1])
 })
