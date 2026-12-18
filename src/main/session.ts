@@ -28,7 +28,7 @@ export function loadSession(file: string) {
 
 export function saveSession(file: string, state: State) {
   const data = JSON.stringify(disk.parse(state))
-  const temp = file + "." + randomUUID() + ".tmp"
+  const temp = `${file}.${randomUUID()}.tmp`
   const fd = openSync(temp, "wx", 0o600)
   try {
     try {
