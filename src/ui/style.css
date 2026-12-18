@@ -1192,13 +1192,27 @@ aside {
   align-items: center;
   gap: 7px;
 }
-.filters select {
+.filter-select {
+  position: relative;
   flex: 1;
-  padding: 8px 11px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  color: #1455c4;
+}
+.filter-select svg {
+  position: absolute;
+  right: 11px;
+  pointer-events: none;
+}
+.filter-select select {
+  appearance: none;
+  padding: 8px 32px 8px 14px;
+  text-overflow: ellipsis;
   font-size: 13px;
   font-weight: 650;
   background: #eaf3ff;
-  color: #1455c4;
+  color: inherit;
 }
 .filters .icon {
   width: 32px;

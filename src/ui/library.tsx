@@ -2,6 +2,7 @@ import { useState } from "react"
 import {
   Activity,
   Bell,
+  ChevronDown,
   CloudLightning,
   CloudRain,
   Drum,
@@ -123,37 +124,43 @@ export function Collection({
         />
       </div>
       <div className="filters">
-        <select
-          aria-label="Genre"
-          value={genre || kind || ""}
-          onChange={(e) => {
-            const value = e.target.value
-            if (value === "Music" || value === "Nature")
-              setFilter({ ...filter, kind: value, genre: undefined })
-            else setFilter({ ...filter, kind: undefined, genre: value })
-          }}
-        >
-          <option value="">All genres</option>
-          <option>Music</option>
-          <option>Nature</option>
-          <optgroup label="Genres">
-            {libraryGenres.map((g) => (
-              <option key={g}>{g}</option>
+        <span className="filter-select">
+          <select
+            aria-label="Genre"
+            value={genre || kind || ""}
+            onChange={(e) => {
+              const value = e.target.value
+              if (value === "Music" || value === "Nature")
+                setFilter({ ...filter, kind: value, genre: undefined })
+              else setFilter({ ...filter, kind: undefined, genre: value })
+            }}
+          >
+            <option value="">All genres</option>
+            <option>Music</option>
+            <option>Nature</option>
+            <optgroup label="Genres">
+              {libraryGenres.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </optgroup>
+          </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </span>
+        <span className="filter-select">
+          <select
+            aria-label="Mood"
+            value={mood ?? ""}
+            onChange={(e) => setFilter({ ...filter, mood: e.target.value })}
+          >
+            <option value="">All moods</option>
+            {moods.map((m) => (
+              <option key={m} disabled={!matching({ kind, genre, mood: m }).length}>
+                {m}
+              </option>
             ))}
-          </optgroup>
-        </select>
-        <select
-          aria-label="Mood"
-          value={mood ?? ""}
-          onChange={(e) => setFilter({ ...filter, mood: e.target.value })}
-        >
-          <option value="">All moods</option>
-          {moods.map((m) => (
-            <option key={m} disabled={!matching({ kind, genre, mood: m }).length}>
-              {m}
-            </option>
-          ))}
-        </select>
+          </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </span>
         {filtered && (
           <button
             className="icon"
