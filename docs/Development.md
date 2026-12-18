@@ -1,6 +1,6 @@
 # Building Focusify
 
-Use an arm64 Mac with macOS 14.2+, a current Xcode command line toolchain, Git and Node 24 LTS with npm. The first install and packaging need network access to npm and Electron release archives. Runtime is offline. This procedure reproduces the build from locked dependencies, but timestamps, image layout and local signatures can change binary hashes.
+Use an arm64 Mac with macOS 14.2+, a current Xcode command line toolchain, Git and Node 24 LTS with npm. The first install and packaging need network access to npm and Electron release archives. The first launch also downloads Atlas from GitHub Releases. Playback is local. This procedure reproduces the build from locked dependencies, but timestamps, image layout and local signatures can change binary hashes.
 
 ```sh
 git clone https://github.com/nilswyler/focusify.git
@@ -14,7 +14,7 @@ Use `npm run smoke` on a logged-in macOS desktop. It opens a temporary profile, 
 
 ```sh
 npm run package
-hdiutil verify release/focusify-0.1.3-arm64.dmg
+hdiutil verify release/focusify-0.2.0-arm64.dmg
 codesign --verify --deep --strict release/Focusify-darwin-arm64/Focusify.app
 ```
 
@@ -32,6 +32,12 @@ After testing, run `npm run install:mac` to replace and launch the build in /App
 - `native/Detection.swift` matches the output process tree to IOKit display sleep assertions. A matching assertion can continue through silence without a time limit. This is a heuristic. Playback in a background tab may not keep the display awake, and an unrelated display assertion in the same app may last after pause. Without a matching signal, the detector bridges up to 1.8 seconds of quiet before the configured resume delay. The helper sends only status, busy, sounding and media flags. A matching display owner or dedicated player qualifies for immediate ducking. With level detection, a separate media tap distinguishes simultaneous sources so silent players cannot promote unrelated alerts. If this tap is unavailable with mixed sources, the regular delay applies. A hold without fresh sound cannot initiate ducking. Run `npm run test:native` for the timing cases.
 - `src/ui` shares the React controls across both surfaces. The player draws a seeded three-dimensional mesh for each track, then reuses its raster while the music plays. Run `node scripts/art.mjs` to rebuild the Dock icon and macOS menu template from the same headphone paths used by the UI. Keep the sample license and bank index with the PCM.
 - `src/audio` and `scripts/render.ts` share the same deterministic score and DSP. [Audio notes](Audio.md) cover analysis and render options.
+
+## Restoring the album
+
+See [Recovery](Recovery.md) for the independent app, music and session recovery paths. The app reads a stored ZIP as a byte stream. The main process requests the range starting at the first missing track, checks content ranges and SHA-256 against the embedded manifest and saves only numbered audio files. It never uses archive filenames to construct paths. On interruption, completed files stay in place and the unfinished track restarts. Normal launches with a complete collection skip the download.
+
+For a clean install test use `node scripts/recovery.mjs` after building. This downloads the live album to a disposable profile, verifies every hash and tests playback before and after restarting. Set `FOCUSIFY_BIN` to test a packaged build. For a local archive use `npx tsx scripts/archive-check.mjs` to exercise cancellation, HTTP range resume and all 100 track hashes without contacting GitHub.
 
 ## Release checks
 
