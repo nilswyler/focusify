@@ -1,9 +1,10 @@
+import { base, createWindowFactory, installMenu } from "./windows"
+import { createLibrary } from "./library"
 import {
   app,
-  BrowserWindow,
+  type BrowserWindow,
   globalShortcut,
   ipcMain,
-  Menu,
   net,
   powerMonitor,
   protocol,
@@ -16,7 +17,6 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
   apply,
-  activateLibrary,
   command,
   clock,
   phase,
@@ -26,8 +26,6 @@ import {
   type Command,
   type State,
 } from "../shared/state"
-import { AlbumError, downloadAlbum } from "./download"
-import { collection } from "./collection"
 import { observe } from "./duck"
 import { startMenu } from "./menu"
 import { placement } from "./geometry"
@@ -41,7 +39,6 @@ if (isTest) app.setPath("userData", String(process.env.FOCUSIFY_TEST_DIR))
 else if (!app.commandLine.hasSwitch("user-data-dir"))
   app.setPath("userData", join(app.getPath("appData"), "focusify"))
 const file = join(app.getPath("userData"), "session.json")
-const base = "focusify://app/index.html"
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "focusify",
@@ -49,8 +46,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ])
 const albumPath = join(app.getPath("userData"), "Atlas")
-let album: ReturnType<typeof collection>
-let transfer: AbortController | undefined
+let library: ReturnType<typeof createLibrary>
 let state: State
 let menu: ReturnType<typeof startMenu> | undefined
 let main: BrowserWindow, pop: BrowserWindow, audio: BrowserWindow
@@ -126,68 +122,8 @@ function shortcuts() {
     state.warning = `Shortcut unavailable · ${key}`
   }
 }
-function openAlbum() {
-  if (!album.available || state.atlas) return
-  state.playing = false
-  state.download = undefined
-  state.downloadPaused = undefined
-  activateLibrary(state)
-  // Recreate the audio context at the recording sample rate.
-  audio.reload()
-  publish(true)
-}
-
-async function fetchAlbum() {
-  if (transfer || album.available || quitting) return
-  const controller = new AbortController()
-  transfer = controller
-  state.downloadPaused = undefined
-  state.download = { status: "loading", percent: 0 }
-  publish(true)
-  try {
-    await downloadAlbum(
-      albumPath,
-      (percent) => {
-        if (!controller.signal.aborted && state.download) {
-          state.download.percent = percent
-          publish()
-        }
-      },
-      controller.signal,
-    )
-    if (controller.signal.aborted) return
-    album = collection(albumPath)
-    if (!album.available) throw new AlbumError("Check your Atlas folder")
-    if (state.playing) {
-      state.download = { status: "ready", percent: 100 }
-      publish()
-    } else openAlbum()
-  } catch (error) {
-    if (quitting) return
-    const percent = state.download?.percent ?? 0
-    state.download = controller.signal.aborted
-      ? { status: "paused", percent }
-      : {
-          status: "error",
-          percent,
-          message: error instanceof AlbumError ? error.message : "Couldn’t download Atlas",
-        }
-    publish(true)
-  } finally {
-    transfer = undefined
-  }
-}
 function act(c: Command) {
-  if (c === "download") return void fetchAlbum()
-  if (c === "openAlbum") return openAlbum()
-  if (c === "pauseDownload") {
-    if (transfer) {
-      state.downloadPaused = true
-      transfer.abort()
-      publish(true)
-    }
-    return
-  }
+  if (c === "download" || c === "openAlbum" || c === "pauseDownload") return library.control(c)
   if (c === "show") return openMain()
   if (c === "settings") return openMain(true)
   if (c === "popup") return popup()
@@ -224,64 +160,6 @@ function act(c: Command) {
   }
   publish(true)
 }
-function windowFor(role: "main" | "popup" | "audio") {
-  const compact = role === "popup"
-  const w = new BrowserWindow({
-    width: compact ? 392 : 1060,
-    height: compact ? 690 : 740,
-    minWidth: compact ? 0 : 800,
-    minHeight: compact ? 0 : 600,
-    show: false,
-    frame: !compact,
-    resizable: !compact,
-    fullscreenable: !compact,
-    skipTaskbar: role !== "main",
-    transparent: compact,
-    backgroundColor: compact ? "#00000000" : "#ffffff",
-    titleBarStyle: compact ? "default" : "hiddenInset",
-    trafficLightPosition: { x: 20, y: 20 },
-    webPreferences: {
-      preload: join(__dirname, "preload.cjs"),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      webSecurity: true,
-      backgroundThrottling: role !== "audio",
-      autoplayPolicy: "no-user-gesture-required",
-      devTools: !app.isPackaged,
-    },
-  })
-  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
-  w.webContents.on("will-navigate", (event) => event.preventDefault())
-  w.on("show", () => w.webContents.send("state", state))
-  w.on("close", (e) => {
-    if (!quitting) {
-      e.preventDefault()
-      w.hide()
-    }
-  })
-  if (compact) {
-    w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    w.setAlwaysOnTop(true, "pop-up-menu")
-    w.on("blur", () => w.hide())
-    w.webContents.on("before-input-event", (_, key) => {
-      if (key.key === "Escape" && key.type === "keyDown") w.hide()
-    })
-  }
-  w.webContents.on("render-process-gone", () => {
-    if (quitting) return
-    if (role === "audio") {
-      state.playing = false
-      state.warning = "Audio stopped. Press play to restart."
-      publish()
-    }
-    setTimeout(() => {
-      if (!quitting) void w.loadURL(`${base}#${role}`)
-    }, 1000)
-  })
-  void w.loadURL(`${base}#${role}`)
-  return w
-}
 function trusted(e: IpcMainEvent) {
   return (
     [main, pop, audio].some((w) => w?.webContents === e.sender) &&
@@ -295,19 +173,11 @@ function start() {
     json = readFileSync(file, "utf8")
   } catch {}
   state = restore(json)
-  album = collection(albumPath)
-  if (album.available) activateLibrary(state)
-  else {
-    if (state.track.recording) {
-      state.track = restore("").track
-      state.position = 0
-    }
-    if (state.downloadPaused) state.download = { status: "paused", percent: 0 }
-  }
+  library = createLibrary(albumPath, state, publish, () => audio.reload())
   protocol.handle("focusify", (request) => {
     const url = new URL(request.url)
     if (url.host === "app" && url.pathname.startsWith("/atlas/"))
-      return album.serve(url.pathname, request)
+      return library.serve(url.pathname, request)
     if (
       url.host !== "app" ||
       !/^\/(?:index\.html|chamber\.pcm|stream\.js|assets\/[\w.-]+\.(js|css|woff2))$/.test(url.pathname)
@@ -352,6 +222,7 @@ function start() {
       publish()
     }
   })
+  const windowFor = createWindowFactory(state, publish, () => quitting)
   main = windowFor("main")
   pop = windowFor("popup")
   audio = windowFor("audio")
@@ -373,45 +244,15 @@ function start() {
   if (!state.prefs.dock) app.dock?.hide()
   if (!process.argv.includes("--background") && !app.getLoginItemSettings().wasOpenedAtLogin)
     main.once("ready-to-show", () => openMain())
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      {
-        label: "Focusify",
-        submenu: [
-          { role: "about" },
-          { label: "Settings…", accelerator: "Cmd+,", click: () => openMain(true) },
-          { role: "hide" },
-          { role: "quit" },
-        ],
-      },
-      { role: "editMenu" },
-      {
-        label: "Playback",
-        submenu: [
-          { label: "Play or pause", accelerator: "Cmd+P", click: () => act("toggle") },
-          { label: "Next", accelerator: "Cmd+Right", click: () => act("next") },
-          { label: "Previous", accelerator: "Cmd+Left", click: () => act("previous") },
-        ],
-      },
-      {
-        label: "Window",
-        submenu: [
-          { label: "Open Focusify", click: () => openMain() },
-          { label: "Mini player", accelerator: "Cmd+Shift+M", click: () => popup() },
-          { role: "minimize" },
-          { role: "close" },
-        ],
-      },
-    ]),
-  )
+  installMenu(act)
   shortcuts()
   configure()
   if (
-    !album.available &&
+    !library.available &&
     !state.downloadPaused &&
     (!isTest || process.env.FOCUSIFY_TEST_DOWNLOAD === "1")
   )
-    void fetchAlbum()
+    library.control("download")
   powerMonitor.on("resume", () => {
     audio.webContents.send("wake")
     restartDetector()
@@ -423,7 +264,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else void app.whenReady().then(start)
 app.on("before-quit", () => {
   quitting = true
-  transfer?.abort()
+  library?.dispose()
   clearTimeout(refresh)
   menu?.stop()
   monitor?.()
