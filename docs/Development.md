@@ -14,11 +14,11 @@ Use `npm run smoke` on a logged-in macOS desktop. It opens a temporary profile, 
 
 ```sh
 npm run package
-hdiutil verify release/focusify-0.2.0-arm64.dmg
-codesign --verify --deep --strict release/Focusify-darwin-arm64/Focusify.app
+hdiutil verify release/focusify-0.2.1-arm64.dmg
+node scripts/verify-app.mjs
 ```
 
-The packaging script stages compiled content only. It builds a conventional ICNS from the original PNG, bundles the native executables beside app.asar, collects notices, applies an ad-hoc signature and creates a drag-to-Applications DMG. It does not use a developer account. A public notarized build needs a separate release-signing process. To test a built executable, pass its absolute path as `FOCUSIFY_BIN` to `node scripts/smoke.mjs`. The temporary profile skips the menu item and global shortcuts to avoid leaving test registrations on the Mac.
+The packaging script stages compiled content only. It builds a conventional ICNS from the original PNG, bundles the native executables beside app.asar, collects notices, applies an ad-hoc signature and creates a drag-to-Applications DMG. It does not use a developer account. A public notarized build needs a separate release-signing process. The signed app disables the Node inspector. Run the Playwright scripts against the development build. Use `node scripts/verify-app.mjs` on macOS to verify the packaged app’s signature, launch, graceful quit and isolated session save. The temporary profile skips the menu item and global shortcuts to avoid leaving test registrations on the Mac.
 
 After testing, run `npm run install:mac` to replace and launch the build in /Applications. This maintainer command checks signatures, bundle IDs and versions, backs up the current session during the swap and refuses downgrades. On launch failure it can restore the previous app without opening it against an incompatible profile. After success it removes the staging copy and older versioned Focusify DMGs with matching SHA-256 files in this checkout. It never resets Control Center or scans unrelated installations.
 
@@ -37,7 +37,7 @@ After testing, run `npm run install:mac` to replace and launch the build in /App
 
 See [Recovery](Recovery.md) for the independent app, music and session recovery paths. The app reads a stored ZIP as a byte stream. The main process requests the range starting at the first missing track, checks content ranges and SHA-256 against the embedded manifest and saves only numbered audio files. It never uses archive filenames to construct paths. On interruption, completed files stay in place and the unfinished track restarts. Normal launches with a complete collection skip the download.
 
-For a clean install test use `node scripts/recovery.mjs` after building. This downloads the live album to a disposable profile, verifies every hash and tests playback before and after restarting. Set `FOCUSIFY_BIN` to test a packaged build. For a local archive use `npx tsx scripts/archive-check.mjs` to exercise cancellation, HTTP range resume and all 100 track hashes without contacting GitHub.
+For a clean install test use `node scripts/recovery.mjs` after building. This downloads the live album to a disposable profile, verifies every hash and tests playback before and after restarting. For a local archive use `npx tsx scripts/archive-check.mjs` to exercise cancellation, HTTP range resume and all 100 track hashes without contacting GitHub.
 
 ## Release checks
 

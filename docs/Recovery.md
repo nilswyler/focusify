@@ -2,8 +2,8 @@
 
 ## New Mac or empty disk
 
-1. On an Apple Silicon Mac with macOS 14.2 or later, get the [disk image and checksum](https://github.com/nilswyler/focusify/releases/tag/v0.2.0). In the download directory run `shasum -a 256 -c focusify-0.2.0-arm64.dmg.sha256`. Install the verified app in Applications. This build is ad-hoc signed and is not notarized. You can also [build the source](Development.md) at tag `v0.2.0`.
-2. Open Focusify. Allow about 2.1 GB of disk space for music and keep the app running. The window may be closed. The music downloads once from the same GitHub release. In the library, check for 100 tracks starting with Copper Meridian.
+1. On an Apple Silicon Mac with macOS 14.2 or later, get the [disk image and checksum](https://github.com/nilswyler/focusify/releases/tag/v0.2.1). In the download directory run `shasum -a 256 -c focusify-0.2.1-arm64.dmg.sha256`. Install the verified app in Applications. This build is ad-hoc signed and is not notarized. You can also [build the source](Development.md) at tag `v0.2.1`.
+2. Open Focusify. Allow about 2.1 GB of disk space for music and keep the app running. The window may be closed. The music downloads once from the v0.2.0 album release. In the library, check for 100 tracks starting with Copper Meridian.
 3. If interrupted, launch again or choose **Retry**. A manually paused transfer stays paused until you choose **Resume**. If a numbered file conflicts, quit, move that file out of the Atlas folder and relaunch. Focusify never overwrites a conflicting track.
 
 ## Manual or offline installation
