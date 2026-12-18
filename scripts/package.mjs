@@ -1,3 +1,10 @@
+import {
+  flipFuses,
+  FuseState,
+  FuseVersion,
+  FuseV1Options as Fuse,
+  getCurrentFuseWire,
+} from "@electron/fuses"
 import { packager } from "@electron/packager"
 import { cpSync, readFileSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs"
 import { execFileSync } from "node:child_process"
@@ -91,6 +98,22 @@ cpSync(
   join(result, "LICENSES.chromium.html"),
   join(bundle, "Contents/Resources/Notices/LICENSES.chromium.html"),
 )
+// Keep these changes before signing. Release binaries must only start the
+// packaged application and verify the archive recorded by Electron Packager.
+const policy = {
+  [Fuse.RunAsNode]: false,
+  [Fuse.EnableNodeOptionsEnvironmentVariable]: false,
+  [Fuse.EnableNodeCliInspectArguments]: false,
+  [Fuse.OnlyLoadAppFromAsar]: true,
+  [Fuse.EnableEmbeddedAsarIntegrityValidation]: true,
+  [Fuse.GrantFileProtocolExtraPrivileges]: false,
+}
+await flipFuses(bundle, { version: FuseVersion.V1, ...policy })
+const actual = await getCurrentFuseWire(bundle)
+for (const [key, enabled] of Object.entries(policy)) {
+  if (actual[key] !== (enabled ? FuseState.ENABLE : FuseState.DISABLE))
+    throw new Error(`Unexpected Electron security setting: ${Fuse[key]}`)
+}
 run("codesign", "--force", "--deep", "--sign", "-", bundle)
 run("codesign", "--verify", "--strict", "--deep", bundle)
 const path = resolve(`release/focusify-${version}-arm64.dmg`)
