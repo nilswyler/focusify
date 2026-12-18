@@ -20,7 +20,7 @@ async function windowFor(app, role) {
   for (let i = 0; i < 80; i++) {
     const p = app.windows().find((w) => w.url().endsWith(`#${role}`))
     if (p) {
-      p.setDefaultTimeout(4500)
+      p.setDefaultTimeout(9000)
       return p
     }
     await wait(100)
@@ -36,7 +36,22 @@ try {
   const audio = await windowFor(app, "audio")
   const pop = await windowFor(app, "popup")
   await p.waitForSelector(".album")
-  await expect(p.locator(".album .track")).toHaveCount(10)
+  await expect(p.locator(".album .track")).toHaveCount(100)
+  await expect(p.locator("h1")).toHaveText("Copper Meridian")
+  assert(
+    !(await audio.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .some((e) => e.name.includes("stream.js") || e.name.includes("chamber.pcm")),
+    )),
+  )
+  await p.getByLabel("Search tracks").fill("serene")
+  await p.getByLabel("Genre", { exact: true }).selectOption("Beach")
+  await expect(p.locator(".album .track")).toHaveCount(0)
+  await p.getByLabel("Clear filters").click()
+  await p.getByLabel("Mood", { exact: true }).selectOption("Brooding")
+  await expect(p.locator(".track").first()).toContainText("Brooding")
+  await p.getByLabel("Clear filters").click()
   await audio.evaluate(() => {
     const original = AudioContext.prototype.createMediaElementSource
     AudioContext.prototype.createMediaElementSource = function (element) {
@@ -56,16 +71,16 @@ try {
       window.deck.meter.getFloatTimeDomainData(data)
       return data.some((x) => Math.abs(x) > 0.00005)
     })
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 100; i++) {
     if (i) await p.getByLabel("Next", { exact: true }).click()
     await audio.waitForFunction(
       (i) =>
         window.deck.element.src.endsWith(`${String(i + 1).padStart(2, "0")}.opus`) &&
-        window.deck.element.currentTime > 0.28,
+        window.deck.element.currentTime > 0.36,
       i,
     )
     await heard()
-    console.log(await p.locator("h1").innerText())
+    console.log(i + 1, await p.locator("h1").innerText())
   }
   await p.getByLabel("Next", { exact: true }).click()
   await p.getByLabel("Track position").fill("216")
@@ -77,14 +92,14 @@ try {
   await pop.waitForSelector(".recorded")
   await pop.screenshot({ path: "build/atlas-pop.png" })
   await pop.getByLabel("Previous", { exact: true }).click()
-  await expect(p.locator("h1")).toHaveText("Light Conveyor")
+  await expect(p.locator("h1")).toHaveText("Across the Moor")
   await pop.getByLabel("Repeat track").click()
-  await pop.getByLabel("Track position").fill("1151")
-  await audio.waitForFunction(() => window.deck.element.currentTime > 1150)
+  await pop.getByLabel("Track position").fill("1139")
+  await audio.waitForFunction(() => window.deck.element.currentTime > 1138)
   await audio.waitForFunction(() => window.deck.element.currentTime < 2 && !window.deck.element.paused)
-  await expect(p.locator("h1")).toHaveText("Light Conveyor")
+  await expect(p.locator("h1")).toHaveText("Across the Moor")
   await pop.getByLabel("Repeat track").click()
-  await pop.getByLabel("Track position").fill("1151")
+  await pop.getByLabel("Track position").fill("1139")
   await expect(p.locator("h1")).toHaveText("Copper Meridian")
   await p.evaluate(() => window.focusify.command({ seek: 131 }))
   await audio.waitForFunction(() => window.deck.element.currentTime >= 131)
@@ -104,16 +119,43 @@ try {
   const q = await windowFor(app, "main")
   await expect(q.locator("h1")).toHaveText("Copper Meridian")
   await q.getByLabel("Play", { exact: true }).click()
-  await wait(1500)
-  assert(Number(await q.getByLabel("Track position").inputValue()) > s.position)
+  await expect
+    .poll(async () => Number(await q.getByLabel("Track position").inputValue()), { timeout: 9000 })
+    .toBeGreaterThan(s.position)
   await q.locator("nav").getByText("Start").click()
   await q.locator(".activities button").first().click()
-  await expect(q.locator(".recorded")).toHaveCount(0)
+  await expect(q.locator(".recorded")).toHaveCount(1)
+  await q.getByLabel("Next", { exact: true }).click()
+  await expect(q.locator(".activity")).toContainText("Deep Work")
+  await q.locator("nav").getByText("Explore").click()
+  await q.getByRole("button", { name: "Nature", exact: true }).click()
+  await q.screenshot({ path: "build/nature.png" })
+  await q
+    .locator(".facets button")
+    .filter({ hasText: /^Rain3/ })
+    .click()
+  await expect(q.locator(".album .track")).toHaveCount(3)
+  await q.locator(".play-album").click()
+  await expect(q.locator("h1")).toHaveText("Slate Roof")
+  await q.getByLabel("Previous", { exact: true }).click()
+  await expect(q.locator("h1")).toHaveText("Coffee on the Porch")
+  await q.getByLabel("Next", { exact: true }).click()
+  await expect(q.locator("h1")).toHaveText("Slate Roof")
+  await q.getByLabel("Mini player").click()
+  const mini = await windowFor(app, "popup")
+  await mini.locator("nav").getByText("Library").click()
+  await mini.getByLabel("Genre", { exact: true }).selectOption("Chimes & Bowls")
+  await expect(mini.locator(".album .track")).toHaveCount(8)
+  await mini.screenshot({ path: "build/bowls.png" })
+  await mini.locator(".album .track").first().click()
+  await expect(q.locator("h1")).toHaveText("High Sanctuary")
+  await mini.getByRole("button", { name: "Chimes & Bowls", exact: true }).click()
+  await expect(mini.locator(".choice")).toHaveCount(20)
+  await mini.getByRole("button", { name: "Wind", exact: true }).click()
+  await expect(q.locator("h1")).toHaveText("Across the Moor")
   await wait(1200)
   assert.equal(await q.locator("aside").count(), 0)
-  console.log(
-    "Track order, audio signal, seek, repeat, advance, background, resume and generator passed.",
-  )
+  console.log("Track order, audio signal, seek, repeat, advance, background, resume and filters passed.")
 } finally {
   await app.close()
   rmSync(dir, { recursive: true, force: true })
