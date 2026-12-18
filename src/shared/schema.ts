@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { activities,atlas,genres,libraryGenres,modes,recordings,type Track } from "./catalog"
+import { activities, atlas, genres, libraryGenres, modes, recordings, type Track } from "./catalog"
 const mode = z.enum(modes)
 const track = z
   .object({
@@ -136,3 +136,10 @@ export const same = (a: Track, b: Track) =>
   a.mode === b.mode &&
   a.genre === b.genre &&
   a.activity === b.activity
+
+export const mediaCommand = z.enum(["play", "pause", "previous", "next"])
+export const audioReport = z.union([
+  z.enum(["tick", "loop", "error", "ready"]),
+  z.strictObject({ kind: z.enum(["tick", "ended", "failed"]), serial: z.int().nonnegative() }),
+])
+export type AudioReport = z.infer<typeof audioReport>

@@ -1,3 +1,4 @@
+import { audioReport, mediaCommand } from "../shared/schema"
 import { base, createWindowFactory, installMenu } from "./windows"
 import { createLibrary } from "./library"
 import {
@@ -30,6 +31,7 @@ import { observe } from "./duck"
 import { startMenu } from "./menu"
 import { placement } from "./geometry"
 
+app.enableSandbox()
 const root = join(__dirname, "../web")
 const isTest =
   Boolean(process.env.FOCUSIFY_TEST_DIR) &&
@@ -161,11 +163,16 @@ function act(c: Command) {
   publish(true)
 }
 function trusted(e: IpcMainEvent) {
-  return (
-    [main, pop, audio].some((w) => w?.webContents === e.sender) &&
-    e.senderFrame === e.sender.mainFrame &&
-    e.senderFrame.url.startsWith(`${base}#`)
-  )
+  const frame = e.senderFrame
+  if (!frame || e.sender.isDestroyed() || frame !== e.sender.mainFrame) return
+  for (const [role, win] of [
+    ["main", main],
+    ["popup", pop],
+    ["audio", audio],
+  ] as const) {
+    if (win && !win.isDestroyed() && e.sender === win.webContents && frame.url === `${base}#${role}`)
+      return role
+  }
 }
 function start() {
   let json = ""
@@ -185,18 +192,23 @@ function start() {
       return new Response(null, { status: 404 })
     return net.fetch(pathToFileURL(join(root, url.pathname)).href)
   })
+  session.defaultSession.on("will-download", (event) => event.preventDefault())
   session.defaultSession.setPermissionRequestHandler((_wc, _name, done) => done(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   ipcMain.on("action", (e, value) => {
-    if (!trusted(e)) return
-    const parsed = command.safeParse(value)
+    const role = trusted(e)
+    if (!role) return
+    const parsed = (role === "audio" ? mediaCommand : command).safeParse(value)
     if (parsed.success) act(parsed.data)
   })
   ipcMain.on("sync", (e) => {
     if (trusted(e)) e.reply("state", state)
   })
-  ipcMain.on("audio", (e, value) => {
-    if (!trusted(e) || e.sender !== audio.webContents) return
+  ipcMain.on("audio", (e, message) => {
+    if (trusted(e) !== "audio") return
+    const parsed = audioReport.safeParse(message)
+    if (!parsed.success) return
+    let value = parsed.data
     if (typeof value === "object" && value && state.track.recording && value.serial === state.serial) {
       if (value.kind === "ended" && state.playing) {
         if (state.prefs.repeat) act({ seek: 0 })

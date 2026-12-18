@@ -32,7 +32,8 @@ export function createWindowFactory(state: State, publish: () => void, quitting:
       },
     })
     w.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
-    w.webContents.on("will-navigate", (event) => event.preventDefault())
+    w.webContents.on("will-attach-webview", (event) => event.preventDefault())
+    w.webContents.on("will-frame-navigate", (event) => event.preventDefault())
     w.on("show", () => w.webContents.send("state", state))
     w.on("close", (e) => {
       if (!quitting()) {
