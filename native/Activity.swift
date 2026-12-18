@@ -60,8 +60,9 @@ func displayOwners() -> Set<pid_t>? {
 }
 
 struct Output {
-    var processes = [AudioObjectID]()
-    var pids = Set<pid_t>()
+    var sources = [AudioObjectID: OutputSource]()
+    var processes: [AudioObjectID] { sources.keys.sorted() }
+    var pids: Set<pid_t> { sources.values.reduce(into: []) { $0.formUnion($1.family) } }
 }
 
 func scan(excluded: [String]) -> Output? {
@@ -81,10 +82,8 @@ func scan(excluded: [String]) -> Output? {
         if chain.contains(owner) || chain.isEmpty { continue }
         let label = name(id, pid).lowercased()
         if isNotificationSource(label) || excluded.contains(where: { label.contains($0) }) { continue }
-        active.processes.append(id)
-        active.pids.formUnion(chain)
+        active.sources[id] = OutputSource(label: label, family: chain)
     }
-    active.processes.sort()
     return active
 }
 
@@ -97,6 +96,7 @@ struct Report: Encodable, Equatable {
     let status: String
     let busy: Bool
     let sounding: Bool
+    var media = false
 
     func send() {
         if let data = try? JSONEncoder().encode(self) {
@@ -110,6 +110,10 @@ final class Monitor {
     var hold = PlaybackHold()
     var meter: LevelMeter?
     var ids = [AudioObjectID]()
+    // In mixed playback isolate media activity so a silent music player
+    // cannot make a beep in another app eligible for instant ducking.
+    var mediaIDs = [AudioObjectID]()
+    var mediaMeter: LevelMeter?
     var route: UInt32?
     var owners = Set<pid_t>()
     var verified = false
@@ -123,16 +127,33 @@ final class Monitor {
         guard let output = scan(excluded: settings.excluded) else {
             meter = nil
             ids = []
+            mediaMeter = nil
+            mediaIDs = []
+            owners = []
+            hold = PlaybackHold()
             return Report(status: "unavailable", busy: false, sounding: false)
         }
-        let busy = !output.processes.isEmpty
-        guard settings.levels else { return Report(status: "active", busy: busy, sounding: busy) }
+        let streams = output.processes
+        let busy = !streams.isEmpty
+        if busy || !owners.isEmpty { owners = displayOwners() ?? owners }
+        let players = streams.filter { output.sources[$0]?.isMedia(displayOwners: owners) == true }
+        guard settings.levels else {
+            let active = hold.update(now: ProcessInfo.processInfo.systemUptime, output: busy,
+                                     audible: nil, displayOwners: owners, outputFamily: output.pids)
+            return Report(status: "active", busy: active, sounding: busy, media: !players.isEmpty)
+        }
 
         let device = busy ? number(AudioObjectID(kAudioObjectSystemObject),
                                    kAudioHardwarePropertyDefaultOutputDevice) : nil
-        if output.processes != ids || device != route {
+        let isolated = players.count == streams.count ? [] : players
+        let regroup = isolated != mediaIDs || device != route || streams != ids
+        if regroup {
+            mediaMeter = nil
+            mediaIDs = isolated
+        }
+        if streams != ids || device != route {
             meter = nil
-            ids = output.processes
+            ids = streams
             route = device
             if busy {
                 // Starting a tap can wait for the user's system permission decision.
@@ -142,7 +163,9 @@ final class Monitor {
                 meter = LevelMeter(processes: ids)
             }
         }
-        if busy || !owners.isEmpty { owners = displayOwners() ?? owners }
+        if regroup && !mediaIDs.isEmpty && meter != nil {
+            mediaMeter = LevelMeter(processes: mediaIDs)
+        }
         let now = ProcessInfo.processInfo.systemUptime
         let signal = meter?.audible()
         // Some systems supply only zeroes until access is approved. Keep
@@ -158,7 +181,8 @@ final class Monitor {
         // Only current sound can start an interruption. A display assertion or
         // the tail of a sound may keep an existing interruption active.
         let sounding = busy && (signal == true || status == "fallback")
-        return Report(status: status, busy: active, sounding: sounding)
+        let media = !players.isEmpty && (isolated.isEmpty || mediaMeter?.audible() == true)
+        return Report(status: status, busy: active, sounding: sounding, media: media)
     }
 
     func step() {
@@ -180,7 +204,7 @@ struct Activity {
         let monitor = Monitor(config)
         while getppid() == owner {
             autoreleasepool { monitor.step() }
-            usleep(config.levels && !monitor.ids.isEmpty ? 50_000 : 150_000)
+            usleep(monitor.lastReport?.busy == true ? 50_000 : 80_000)
         }
     }
 }

@@ -65,3 +65,30 @@ test("tap setup and interrupted checks do not contribute to minimum playback", (
   assert.equal(g.update(5200, false, p), true)
   assert.equal(g.update(5400, false, p), false)
 })
+
+test("recognized playback bypasses the wait, then stays lowered through silent scenes", () => {
+  const g = new Gate()
+  const p = { ...initial().prefs.duck, min: 3000, delay: 1000 }
+  assert.equal(g.update(0, true, p, false, true), false)
+  assert.equal(g.update(60, true, p, true, true), true)
+  assert.equal(g.update(60100, true, p, false, false), true)
+  assert.equal(g.update(61099, false, p, false, false), true)
+  assert.equal(g.update(61100, false, p, false, false), false)
+  assert.equal(g.update(61120, true, p, true, false), false)
+})
+test("a late video assertion promotes pending audio immediately", () => {
+  const g = new Gate()
+  const p = initial().prefs.duck
+  assert.equal(g.update(10, true, p, true, false), false)
+  assert.equal(g.update(80, true, p, true, true), true)
+})
+test("unidentified audio needs half a second by default, including with silent output open", () => {
+  const g = new Gate()
+  const p = initial().prefs.duck
+  assert.equal(p.min, 500)
+  assert.equal(g.update(0, true, p, true, false), false)
+  assert.equal(g.update(360, true, p, false, false), false)
+  assert.equal(g.update(750, true, p, true, false), false)
+  assert.equal(g.update(1249, true, p, true, false), false)
+  assert.equal(g.update(1250, true, p, true, false), true)
+})

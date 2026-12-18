@@ -5,6 +5,17 @@ struct DetectionTests {
         precondition(isNotificationSource("usernoted"))
         precondition(!isNotificationSource("com.apple.safari"))
         precondition(!isNotificationSource("org.example.notificationcenter"))
+        for label in ["com.apple.music", "com.spotify.client", "com.spotify.client.helper",
+                      "org.videolan.vlc", "com.apple.quicktimeplayerx"] {
+            precondition(OutputSource(label: label, family: [4]).isMedia(displayOwners: []))
+        }
+        for label in ["com.google.chrome.helper", "com.apple.safari", "org.mozilla.firefox",
+                      "com.spotify.client.fake"] {
+            let source = OutputSource(label: label, family: [33, 10])
+            precondition(!source.isMedia(displayOwners: []))
+            precondition(!source.isMedia(displayOwners: [14]))
+            precondition(source.isMedia(displayOwners: [10]))
+        }
         var hold = PlaybackHold()
         func busy(_ t: Double, _ audible: Bool?, video: Set<Int32> = [10], output: Bool = true) -> Bool {
             hold.update(now: t, output: output, audible: audible, displayOwners: video,

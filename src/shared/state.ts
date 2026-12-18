@@ -140,7 +140,7 @@ export const initial = (): Saved => ({
       out: 300,
       in: 800,
       delay: 2000,
-      min: 1000,
+      min: 500,
       pause: false,
       exclude: "",
     },

@@ -7,6 +7,7 @@ const report = z.object({
   status: z.enum(["active", "ready", "waiting", "levels", "fallback", "unavailable"]),
   busy: z.boolean(),
   sounding: z.boolean(),
+  media: z.boolean(),
 })
 export function configuration(p: Prefs["duck"]) {
   return JSON.stringify({
@@ -27,7 +28,7 @@ export class Gate {
     this.since = undefined
     this.engaged = false
   }
-  update(now: number, busy: boolean, p: Prefs["duck"], sounding = busy) {
+  update(now: number, busy: boolean, p: Prefs["duck"], sounding = busy, media = false) {
     // A hold bridges dialogue gaps only after real playback has qualified.
     if (!this.engaged) {
       if (!busy || !sounding) {
@@ -35,7 +36,7 @@ export class Gate {
         return false
       }
       this.since ??= now
-      if (now - this.since < p.min) return false
+      if (!media && now - this.since < p.min) return false
       this.engaged = true
       this.since = undefined
     }
@@ -67,12 +68,12 @@ export function observe(file: string, state: State, publish: () => void) {
     if (stopped) return
     last = performance.now()
     try {
-      const { status, busy, sounding } = report.parse(JSON.parse(line))
+      const { status, busy, sounding, media } = report.parse(JSON.parse(line))
       if (status === "unavailable") {
         gate.reset()
         return notify(status)
       }
-      notify(status, gate.update(last, busy, state.prefs.duck, sounding))
+      notify(status, gate.update(last, busy, state.prefs.duck, sounding, media))
     } catch {
       gate.reset()
       notify("unavailable")

@@ -8,6 +8,25 @@ func isNotificationSource(_ label: String) -> Bool {
     }
 }
 
+// A browser alone says nothing about the content of a tab. Use its matching
+// display assertion, or the identity of a dedicated playback application.
+struct OutputSource {
+    let label: String
+    let family: Set<Int32>
+
+    func isMedia(displayOwners: Set<Int32>) -> Bool {
+        if !family.isDisjoint(with: displayOwners) { return true }
+        switch label {
+        case "com.apple.music", "com.apple.itunes", "com.apple.podcasts",
+             "com.spotify.client", "com.spotify.client.helper", "com.tidal.desktop",
+             "com.deezer.deezer", "com.apple.quicktimeplayerx", "org.videolan.vlc",
+             "com.colliderli.iina", "io.mpv", "music", "spotify", "vlc", "iina", "mpv":
+            return true
+        default: return false
+        }
+    }
+}
+
 // Times are monotonic seconds. A video player can stop producing buffers entirely
 // in a silent scene. Remember only the matched assertion owners until release.
 struct PlaybackHold {
