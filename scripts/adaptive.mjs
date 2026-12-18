@@ -1,4 +1,4 @@
-// Exercise the installed app using a temporary profile, quiet local sounds,
+// Exercise the development app using a temporary profile, quiet local sounds,
 // and a fresh Chrome profile. Run on a desktop with no other playback.
 import { _electron as electron, chromium } from "playwright"
 import { mkdtempSync, realpathSync, rmSync, existsSync } from "node:fs"
@@ -12,7 +12,7 @@ import assert from "node:assert/strict"
 
 const run = promisify(execFile)
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "focusify-adaptive-")))
-const bin = process.env.FOCUSIFY_BIN ?? "/Applications/Focusify.app/Contents/MacOS/Focusify"
+const bin = process.env.FOCUSIFY_BIN
 const clip = join(dir, "video.mp4")
 const wav = join(dir, "pings.wav")
 const music = join(dir, "music.wav")
@@ -41,7 +41,7 @@ try {
   render(clip, `aevalsrc='${tone}*lt(t,2)':d=11:s=48000`, true)
   app = await electron.launch({
     executablePath: bin,
-    args: [`--user-data-dir=${dir}`, "--mute-audio"],
+    args: [bin ? `--user-data-dir=${dir}` : ".", "--mute-audio"],
     env: { ...process.env, FOCUSIFY_TEST_DIR: dir },
   })
   await app.firstWindow()
