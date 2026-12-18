@@ -5,7 +5,7 @@ import type { Mix } from "./mixer"
 const bridge = window.focusify
 export async function start() {
   // A library session stays in the recording path for the life of this process.
-  let buffered: State
+  let buffered: State | undefined
   let listening = false
   const library = await new Promise<boolean>((resolve) => {
     bridge.watch((s) => {
@@ -118,5 +118,5 @@ export async function start() {
   }
   listening = true
   bridge.report("ready")
-  update(buffered!)
+  if (buffered) update(buffered)
 }

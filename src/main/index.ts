@@ -16,7 +16,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
   apply,
-  useLibrary,
+  activateLibrary,
   command,
   clock,
   phase,
@@ -231,7 +231,7 @@ function start() {
   } catch {}
   state = restore(json)
   const album = collection(join(app.getPath("userData"), "Atlas"))
-  if (album.available || state.queue || !existsSync(join(root, "stream.js"))) useLibrary(state)
+  if (album.available || state.queue || !existsSync(join(root, "stream.js"))) activateLibrary(state)
   if (!album.available && state.atlas) {
     state.warning = "The offline library is incomplete. Restore the music files and restart Focusify."
   } else if (!album.available && state.track.recording) {

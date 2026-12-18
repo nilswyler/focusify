@@ -1,5 +1,5 @@
 import { focusBand } from "../shared/modulation"
-import { genres, type Track } from "../shared/catalog"
+import { genreIndex, type Track } from "../shared/catalog"
 import type { Bank } from "./bank"
 import { bar, type Event, tempo } from "./score"
 import { type Pulse, Space, Tremolo, PresenceBand } from "./space"
@@ -136,7 +136,7 @@ export class Engine {
     public wideStereo = true,
   ) {
     const beat = 60 / tempo(track),
-      g = genres.findIndex((g) => g === track.genre)
+      g = genreIndex(track.genre)
     this.framesPerBar = rate * beat * 4
     this.barIndex = Math.floor((offset * rate) / this.framesPerBar)
     this.frame = Math.round(this.barIndex * this.framesPerBar)

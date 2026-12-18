@@ -9,7 +9,7 @@ import {
   recordings,
   title,
 } from "../src/shared/catalog"
-import { apply, command, disk, restore, same, tick, useLibrary } from "../src/shared/state"
+import { apply, command, disk, restore, same, tick, activateLibrary } from "../src/shared/state"
 test("local collection selection, next, previous, timer, favorites and resume", () => {
   const s = restore("")
   apply(s, { track: recordings[0] })
@@ -90,7 +90,7 @@ test("migrate old trial tags and hide generated tracks, retaining playback and p
   legacy.position = 347
   legacy.prefs.volume = 0.73
   const s = restore(JSON.stringify(legacy))
-  useLibrary(s)
+  activateLibrary(s)
   assert.equal(s.position, 347)
   assert.equal(s.prefs.volume, 0.73)
   assert.deepEqual(s.favorites, [recordings[3]])
@@ -98,12 +98,12 @@ test("migrate old trial tags and hide generated tracks, retaining playback and p
   apply(s, { track: old })
   assert.deepEqual(s.track, recordings[3])
   const start = restore("")
-  useLibrary(start)
+  activateLibrary(start)
   assert.deepEqual(start.track, recordings[0])
 })
 test("filtered queues wrap within the selection, including after restart", () => {
   const s = restore("")
-  useLibrary(s)
+  activateLibrary(s)
   const selected = matching({ genre: "Rain" })
   const queue = selected.map((t) => t.recording)
   for (const invalid of [[], [1], [-1, ...queue], [...queue, ...queue], [...queue, 101]])
@@ -112,7 +112,7 @@ test("filtered queues wrap within the selection, including after restart", () =>
   apply(s, "previous")
   assert.deepEqual(s.track, selected.at(-1))
   const next = restore(JSON.stringify(disk.parse(s)))
-  useLibrary(next)
+  activateLibrary(next)
   apply(next, "next")
   assert.deepEqual(next.track, selected[0])
   apply(next, "next")

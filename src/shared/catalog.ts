@@ -15,6 +15,10 @@ export const genres = [
   "Nature",
 ] as const
 export type Genre = (typeof genres)[number] | (typeof libraryGenres)[number]
+export function genreIndex(genre: Genre) {
+  const generated: readonly Genre[] = genres
+  return generated.indexOf(genre)
+}
 export const levels = ["Off", "Low", "Medium", "High"] as const
 export const activities = {
   Focus: ["Deep Work", "Motivation", "Creativity", "Learning", "Light Work"],
@@ -96,6 +100,6 @@ export function matching({ kind, genre, mood, activity, query }: Filter) {
 }
 export function title(t: Track) {
   if (t.recording) return atlas[t.recording - 1][0]
-  const id = hash(t.seed + genres.findIndex((g) => g === t.genre) * 73)
+  const id = hash(t.seed + genreIndex(t.genre) * 73)
   return `${first[id % 16]} ${last[(id >>> 8) % 16]}`
 }

@@ -224,7 +224,7 @@ function remember(list: Track[], t: Track) {
   return [t, ...list.filter((x) => !same(x, t))].slice(0, 100)
 }
 const all = recordings.map((t) => t.recording)
-export function useLibrary(s: State) {
+export function activateLibrary(s: State) {
   s.atlas = true
   if (!s.track.recording) {
     s.track = recordings[0]

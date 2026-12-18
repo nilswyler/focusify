@@ -1,4 +1,4 @@
-import { type Track, genres, hash } from "../shared/catalog"
+import { type Track, genreIndex, hash } from "../shared/catalog"
 import type { Instrument } from "./bank"
 export type Voice = Instrument | "cloud" | "sub" | "tine" | "bell" | "kick" | "brush" | "snare" | "surf"
 export interface Event {
@@ -36,11 +36,7 @@ export function tempo(t: Track) {
       { Motivation: 1.14, Learning: 0.91, Creativity: 1.05, "Deep Sleep": 0.9 } as Record<string, number>
     )[t.activity] ?? 1
   return Math.round(
-    ([83, 63, 78, 108, 74, 82, 88, 70][genres.findIndex((g) => g === t.genre)] +
-      (hash(t.seed) % 9) -
-      4) *
-      energy *
-      accent,
+    ([83, 63, 78, 108, 74, 82, 88, 70][genreIndex(t.genre)] + (hash(t.seed) % 9) - 4) * energy * accent,
   )
 }
 // Every bar is independently addressable. Changing the render quantum never changes the score.
@@ -49,7 +45,7 @@ export function bar(t: Track, index: number): Event[] {
   const random = (i: number) => hash(Math.imul(t.seed, 719) + i) / 4294967296
   let counter = 10000 + index * 512
   const roll = () => random(counter++)
-  const g = genres.findIndex((g) => g === t.genre)
+  const g = genreIndex(t.genre)
   const quiet = t.mode === "Sleep" || t.mode === "Meditate"
   const movement = Math.floor(index / 64)
   const phrase = Math.floor(index / 8)
