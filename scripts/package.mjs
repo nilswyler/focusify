@@ -34,6 +34,11 @@ writeFileSync(
   JSON.stringify({ name, productName, description, main, version, author, license }),
 )
 for (const dir of ["dist/main", "dist/web"]) cpSync(dir, join(stage, dir), { recursive: true })
+// Local library installs can omit the procedural worklet and sample bank.
+// No private media is copied into a distributable application or image.
+if (process.env.FOCUSIFY_LIBRARY_ONLY === "1") {
+  for (const name of ["stream.js", "chamber.pcm"]) rmSync(join(stage, "dist/web", name))
+}
 const notices = resolve("build/Notices")
 rmSync(notices, { recursive: true, force: true })
 mkdirSync(notices, { recursive: true })

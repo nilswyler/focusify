@@ -94,6 +94,7 @@ export class Recordings {
       if (this.deck) this.release(0.026)
       return
     }
+    if (!m.running && !this.deck) return
     this.fade = m.crossfadeSeconds
     this.repeating = Boolean(m.repeat)
     const replacing = this.deck?.number !== id || Boolean(this.deck.audio.error)

@@ -4,12 +4,21 @@ import { Recordings } from "./recordings"
 import type { Mix } from "./mixer"
 const bridge = window.focusify
 export async function start() {
-  const ctx = new AudioContext({ latencyHint: "playback", sampleRate: 44100 })
+  // A library session stays in the recording path for the life of this process.
+  let buffered: State
+  let listening = false
+  const library = await new Promise<boolean>((resolve) => {
+    bridge.watch((s) => {
+      if (listening) update(s)
+      else {
+        buffered = s
+        resolve(s.atlas)
+      }
+    })
+  })
+  const ctx = new AudioContext({ latencyHint: "playback", sampleRate: library ? 48000 : 44100 })
   const album = new Recordings(ctx)
-  await ctx.audioWorklet.addModule("./stream.js")
-  const bytes = await (await fetch("./chamber.pcm")).arrayBuffer()
-  const node = new AudioWorkletNode(ctx, "stream", { numberOfInputs: 0, outputChannelCount: [2] })
-  node.onprocessorerror = () => bridge.report("error")
+  let node: AudioWorkletNode | undefined
   let active = false,
     ducked = false,
     key = "",
@@ -19,7 +28,6 @@ export async function start() {
     if (active && ctx.state !== "running") ctx.resume().catch(() => bridge.report("error"))
   }
   let volume = 0
-  let recorded = false
   bridge.chime(() => {
     if (!active || !volume) return
     const bell = ctx.createOscillator(),
@@ -74,7 +82,7 @@ export async function start() {
       media.metadata = new MediaMetadata({
         title: title(s.track),
         artist: "Focusify",
-        album: s.track.recording ? "Atlas" : s.track.genre,
+        album: s.track.genre,
       })
       key = id
     }
@@ -82,25 +90,33 @@ export async function start() {
     active = running
     ducked = s.ducked
     clearTimeout(timer)
-    const previous = recorded
-    recorded = Boolean(s.track.recording)
-    album.update(mix, s.serial)
-    if (recorded) {
-      if (!previous) node.port.postMessage({ ...mix, running: false, fade: 18 })
-    } else node.port.postMessage(mix)
+    if (library) album.update(mix, s.serial)
+    else node?.port.postMessage(mix)
     if (active) resume()
     else
       timer = window.setTimeout(() => {
         if (!active) void ctx.suspend()
       }, mix.fade + 120)
   }
-  node.port.onmessage = ({ data }) => {
-    if (data === "ready") {
-      bridge.report("ready")
-      bridge.watch(update)
-    }
-    if (!recorded && (data === "tick" || data === "loop")) bridge.report(data)
+  if (!library) {
+    await ctx.audioWorklet.addModule("./stream.js")
+    const bytes = await (await fetch("./chamber.pcm")).arrayBuffer()
+    const stream = new AudioWorkletNode(ctx, "stream", { numberOfInputs: 0, outputChannelCount: [2] })
+    node = stream
+    await new Promise<void>((resolve, reject) => {
+      stream.onprocessorerror = () => {
+        bridge.report("error")
+        reject(new Error("Audio processor failed"))
+      }
+      stream.port.onmessage = ({ data }) => {
+        if (data === "ready") resolve()
+        if (data === "tick" || data === "loop") bridge.report(data)
+      }
+      stream.connect(ctx.destination)
+      stream.port.postMessage(bytes, [bytes])
+    })
   }
-  node.connect(ctx.destination)
-  node.port.postMessage(bytes, [bytes])
+  listening = true
+  bridge.report("ready")
+  update(buffered!)
 }
