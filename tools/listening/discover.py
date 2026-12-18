@@ -5,12 +5,12 @@ import csv
 import hashlib
 import json
 import re
-import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlparse
+from urllib.request import HTTPRedirectHandler, build_opener
 
 SOURCES = {
     "vcsl": (
@@ -51,37 +51,49 @@ RECORDINGS = [
         "dc8a1f0e494b84b6b2124ed66201dfc353b4121c234473db43b6fa7df43f8d88",
     ),
 ]
-HOSTS = {"api.github.com", "raw.githubusercontent.com", "github.com", "opengameart.org"}
+HOSTS = {
+    "api.github.com",
+    "raw.githubusercontent.com",
+    "github.com",
+    "release-assets.githubusercontent.com",
+    "opengameart.org",
+}
 CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
 
 
-def download(url, target, limit=60_000_000):
+# The remote catalog cannot authorize a new sample or change its digest.
+PINS = json.loads(Path(__file__).with_name("samples.sha256.json").read_text())
+
+
+def check_origin(url):
     u = urlparse(url)
     if u.scheme != "https" or u.netloc not in HOSTS:
         raise ValueError("Unexpected download origin")
-    subprocess.run(
-        [
-            "curl",
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--location",
-            "--max-redirs",
-            "4",
-            "--proto",
-            "=https",
-            "--max-time",
-            "240",
-            "--retry",
-            "2",
-            "--max-filesize",
-            str(limit),
-            "-o",
-            str(target),
-            url,
-        ],
-        check=True,
-    )
+
+
+class CheckedRedirect(HTTPRedirectHandler):
+    max_redirections = 4
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_origin(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(url, target, limit=60_000_000):
+    check_origin(url)
+    opener = build_opener(CheckedRedirect())
+    with opener.open(url, timeout=60) as response, tempfile.TemporaryDirectory(
+        dir=target.parent
+    ) as tmp:
+        stage = Path(tmp) / "download"
+        with stage.open("xb") as out:
+            remaining = limit
+            while block := response.read(min(65536, remaining + 1)):
+                remaining -= len(block)
+                if remaining < 0:
+                    raise ValueError("Oversized download")
+                out.write(block)
+        stage.replace(target)
 
 
 def meta(cache, filename, url):
@@ -303,13 +315,12 @@ def pick(rows):
 
 
 def verify(path, row):
+    if path.stat().st_size > 60_000_000:
+        raise ValueError("Oversized sample")
     content = path.read_bytes()
     checksum = hashlib.sha256(content).hexdigest()
-    if "blob" in row:
-        blob = hashlib.sha1(f"blob {len(content)}\0".encode() + content).hexdigest()
-        if blob != row["blob"]:
-            raise ValueError("File does not match the pinned Git blob")
-    elif checksum != row.get("sha256"):
+    expected = PINS.get(row.get("file"))
+    if checksum != expected:
         raise ValueError("Audio checksum mismatch")
     if content[:4] not in [b"RIFF", b"OggS", b"fLaC"]:
         raise ValueError("Unexpected audio header")
@@ -317,7 +328,11 @@ def verify(path, row):
 
 
 def fetch(folder, row):
+    if not re.fullmatch(r"[a-z0-9-]+\.(wav|flac|ogg)", row["file"]):
+        raise ValueError("Unexpected sample filename")
     path = folder / row["file"]
+    if path.is_symlink():
+        raise ValueError("Unexpected sample link")
     if not path.exists():
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             part = Path(tmp) / path.name

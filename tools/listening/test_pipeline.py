@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import hashlib
 import tempfile
 import unittest
@@ -32,12 +33,27 @@ class DiscoveryTests(unittest.TestCase):
             path = Path(folder) / "clip"
             path.write_bytes(b"RIFFdemo")
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            self.assertEqual(discover.verify(path, {"sha256": digest}), digest)
-            path.write_bytes(b"RIFFother")
-            with self.assertRaises(ValueError):
-                discover.verify(path, {"sha256": digest})
+            with patch.dict(discover.PINS, {"clip.wav": digest}):
+                self.assertEqual(discover.verify(path, {"file": "clip.wav"}), digest)
+                path.write_bytes(b"RIFFother")
+                with self.assertRaises(ValueError):
+                    discover.verify(path, {"file": "clip.wav"})
             with self.assertRaises(ValueError):
                 discover.download("file:///tmp/other", path)
+
+    def test_audio_provenance_and_redirects(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder) / "sample.wav"
+            p.write_bytes(b"RIFFdemo")
+            claimed = hashlib.sha256(p.read_bytes()).hexdigest()
+            with self.assertRaises(ValueError):
+                discover.verify(p, {"blob": "unlisted", "sha256": claimed})
+            with self.assertRaises(ValueError):
+                discover.fetch(Path(folder), {"file": "../sample.wav"})
+            with self.assertRaises(ValueError):
+                discover.CheckedRedirect().redirect_request(
+                    None, None, 302, "", {}, "https://example.org/other"
+                )
 
     def test_pulse_and_pitch(self):
         t = np.arange(SR * 13) / SR
