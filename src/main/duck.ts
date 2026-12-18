@@ -24,6 +24,20 @@ export class Gate {
   since: number | undefined
   last = 0
   engaged = false
+  private measured = false
+  receive(now: number, input: z.infer<typeof report>, prefs: Prefs["duck"]) {
+    const { status, busy, sounding, media } = input
+    if (status === "unavailable") {
+      this.reset()
+      return false
+    }
+    // Time reported by an unverified stream is not evidence that a newly
+    // measured sound was present for the entire qualifying interval.
+    const measured = status === "levels"
+    if (measured !== this.measured) this.since = undefined
+    this.measured = measured
+    return this.update(now, busy, prefs, sounding, media)
+  }
   reset() {
     this.since = undefined
     this.engaged = false
@@ -68,12 +82,8 @@ export function observe(file: string, state: State, publish: () => void) {
     if (stopped) return
     last = performance.now()
     try {
-      const { status, busy, sounding, media } = report.parse(JSON.parse(line))
-      if (status === "unavailable") {
-        gate.reset()
-        return notify(status)
-      }
-      notify(status, gate.update(last, busy, state.prefs.duck, sounding, media))
+      const input = report.parse(JSON.parse(line))
+      notify(input.status, gate.receive(last, input, state.prefs.duck))
     } catch {
       gate.reset()
       notify("unavailable")

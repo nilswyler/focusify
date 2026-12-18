@@ -92,3 +92,15 @@ test("unidentified audio needs half a second by default, including with silent o
   assert.equal(g.update(1249, true, p, true, false), false)
   assert.equal(g.update(1250, true, p, true, false), true)
 })
+test("a beep during meter startup cannot inherit the fallback stream timer", () => {
+  const g = new Gate(),
+    p = initial().prefs.duck
+  const audio = { busy: true, sounding: true, media: false }
+  assert(!g.receive(1207, { ...audio, status: "fallback" }, p))
+  assert(!g.receive(1456, { ...audio, status: "levels" }, p))
+  assert(!g.receive(1823, { ...audio, status: "levels" }, p))
+  assert(!g.receive(1890, { ...audio, status: "levels", sounding: false }, p))
+  assert(!g.receive(4000, { ...audio, status: "levels" }, p))
+  assert(g.receive(4500, { ...audio, status: "levels" }, p))
+  assert(!g.receive(4520, { ...audio, status: "unavailable" }, p))
+})
