@@ -18,7 +18,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/ui/style.css", "tools/listening/room.css"],
+      "includes": ["src/ui/*.css", "tools/listening/room.css"],
       "linter": {
         "rules": {
           "style": {
