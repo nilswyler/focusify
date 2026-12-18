@@ -117,7 +117,7 @@ export function Settings({ s }: { s: State }) {
                 ["out", "Fade out"],
                 ["in", "Fade in"],
                 ["delay", "Resume delay"],
-                ["min", "Minimum interruption"],
+                ["min", "Other sounds delay"],
               ] as const
             ).map(([key, name]) => (
               <NumberField
@@ -140,6 +140,12 @@ export function Settings({ s }: { s: State }) {
           </>
         )}
       </div>
+      {d.enabled && (
+        <p>
+          Detected videos and recognized players trigger ducking immediately. The delay applies to other
+          sounds. Focusify ignores Notification Center.
+        </p>
+      )}
       {d.enabled && (
         <p>
           {s.detector === "unavailable"
