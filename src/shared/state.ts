@@ -1,15 +1,17 @@
 import { focusPreset, modulation } from "./modulation"
 import { z } from "zod"
-import { activities, genres, modes, type Track } from "./catalog"
+import { activities, atlas, genres, modes, recordings, type Track } from "./catalog"
 const mode = z.enum(modes)
 const track = z
   .object({
     mode,
     genre: z.enum(genres),
     activity: z.string().max(48),
+    recording: z.int().min(1).max(atlas.length).optional(),
     seed: z.int().min(1).max(2147483647),
   })
   .refine((t) => activities[t.mode].includes(t.activity))
+  .refine((t) => !t.recording || recordings.some((x) => same(t, x)))
 const pulse = z.object({
   hz: z.number().min(0.25).max(24),
   amount: z.int().min(0).max(3),
@@ -77,6 +79,8 @@ export const disk = z.object({
 })
 export type Saved = z.infer<typeof disk>
 export type Runtime = {
+  atlas: boolean
+  serial: number
   playing: boolean
   ducked: boolean
   detector: "off" | "active" | "ready" | "waiting" | "levels" | "fallback" | "unavailable"
@@ -152,6 +156,8 @@ export function restore(json: string): State {
   }
   return {
     ...saved,
+    atlas: false,
+    serial: 0,
     playing: false,
     ducked: false,
     detector: "off",
@@ -175,15 +181,27 @@ export const command = z.union([
     "dismiss",
   ]),
   z.object({ track }),
+  z.object({ seek: z.int().min(0).max(1800) }).strict(),
   z.object({ prefs: preferences.partial() }),
 ])
 export type Command = z.infer<typeof command>
 export const same = (a: Track, b: Track) =>
-  a.seed === b.seed && a.mode === b.mode && a.genre === b.genre && a.activity === b.activity
+  a.recording === b.recording &&
+  a.seed === b.seed &&
+  a.mode === b.mode &&
+  a.genre === b.genre &&
+  a.activity === b.activity
 function remember(list: Track[], t: Track) {
   return [t, ...list.filter((x) => !same(x, t))].slice(0, 100)
 }
 export function apply(s: State, c: Command) {
+  if (typeof c === "object" && "seek" in c) {
+    if (s.track.recording && s.atlas) {
+      s.position = Math.min(c.seek, atlas[s.track.recording - 1][1] - 1)
+      s.serial++
+    }
+    return
+  }
   if (typeof c === "object" && "prefs" in c) {
     if (c.prefs.minutes !== undefined && c.prefs.minutes !== s.prefs.minutes) {
       s.elapsed = 0
@@ -192,9 +210,17 @@ export function apply(s: State, c: Command) {
     s.prefs = { ...s.prefs, ...c.prefs }
   } else if (typeof c === "object" || c === "previous" || c === "next") {
     const fresh = typeof c === "object"
+    if (fresh && c.track.recording && !s.atlas) return
+    s.serial++
     s.track = fresh
       ? c.track
-      : { ...s.track, seed: ((s.track.seed - 1 + (c === "next" ? 1 : 2147483646)) % 2147483647) + 1 }
+      : s.track.recording && s.atlas
+        ? recordings[(s.track.recording - 1 + (c === "next" ? 1 : -1) + atlas.length) % atlas.length]
+        : {
+            ...s.track,
+            recording: undefined,
+            seed: ((s.track.seed - 1 + (c === "next" ? 1 : 2147483646)) % 2147483647) + 1,
+          }
     s.position = 0
     if (fresh) {
       s.elapsed = 0
