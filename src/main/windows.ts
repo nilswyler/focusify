@@ -1,6 +1,6 @@
 import { app, BrowserWindow, Menu } from "electron"
 import { join } from "node:path"
-import { type Command, type State } from "../shared/state"
+import type { Command, State } from "../shared/state"
 
 export const base = "focusify://app/index.html"
 export function createWindowFactory(state: State, publish: () => void, quitting: () => boolean) {

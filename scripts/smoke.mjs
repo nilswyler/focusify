@@ -1,12 +1,12 @@
 import { _electron as electron } from "playwright"
 import { expect } from "@playwright/test"
-import { mkdtempSync, readFileSync, realpathSync } from "node:fs"
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 const profile = realpathSync(mkdtempSync(join(tmpdir(), "focusify-")))
-console.log(profile)
+process.once("exit", () => rmSync(profile, { recursive: true, force: true }))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const launch = async () =>
   electron.launch({
