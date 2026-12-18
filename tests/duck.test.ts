@@ -39,3 +39,29 @@ test("upgrading a stream-only profile preserves timing, tracks and preferences w
   assert.deepEqual(migrated.recents, data.recents)
   assert.equal(migrated.prefs.duck.detectSilence, false)
 })
+
+test("notification tails and video holds cannot qualify a short beep", () => {
+  const p = { ...initial().prefs.duck, min: 1000, delay: 0, detectSilence: true }
+  const g = new Gate()
+  for (const now of [0, 100, 200, 350, 1050, 1400, 1900, 2100, 2450, 3100, 5000]) {
+    const audible = now < 300 || (now >= 1900 && now < 2400)
+    assert.equal(g.update(now, true, p, audible), false)
+  }
+  assert.equal(g.update(5100, true, p, true), false)
+  assert.equal(g.update(6099, true, p, true), false)
+  assert.equal(g.update(6100, true, p, true), true)
+  assert.equal(g.update(16000, true, p, false), true)
+  assert.equal(g.update(16050, false, p, false), false)
+  assert.equal(g.update(16070, true, p, true), false)
+})
+test("tap setup and interrupted checks do not contribute to minimum playback", () => {
+  const g = new Gate()
+  const p = initial().prefs.duck
+  assert.equal(g.update(0, true, p, false), false)
+  assert.equal(g.update(1200, true, p, true), false)
+  g.reset()
+  assert.equal(g.update(2400, true, p, true), false)
+  assert.equal(g.update(3400, true, p, true), true)
+  assert.equal(g.update(5200, false, p), true)
+  assert.equal(g.update(5400, false, p), false)
+})

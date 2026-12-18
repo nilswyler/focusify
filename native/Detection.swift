@@ -1,3 +1,13 @@
+// Use exact identities so a browser or call app still qualifies for ducking.
+func isNotificationSource(_ label: String) -> Bool {
+    switch label {
+    case "com.apple.notificationcenterui", "com.apple.usernoted",
+         "com.apple.usernotificationcenter", "notificationcenter", "usernoted":
+        return true
+    default: return false
+    }
+}
+
 // Times are monotonic seconds. A video player can stop producing buffers entirely
 // in a silent scene. Remember only the matched assertion owners until release.
 struct PlaybackHold {

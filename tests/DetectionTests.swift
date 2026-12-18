@@ -1,6 +1,10 @@
 @main
 struct DetectionTests {
     static func main() {
+        precondition(isNotificationSource("com.apple.notificationcenterui"))
+        precondition(isNotificationSource("usernoted"))
+        precondition(!isNotificationSource("com.apple.safari"))
+        precondition(!isNotificationSource("org.example.notificationcenter"))
         var hold = PlaybackHold()
         func busy(_ t: Double, _ audible: Bool?, video: Set<Int32> = [10], output: Bool = true) -> Bool {
             hold.update(now: t, output: output, audible: audible, displayOwners: video,

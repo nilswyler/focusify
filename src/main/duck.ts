@@ -6,6 +6,7 @@ import type { Prefs, State } from "../shared/state"
 const report = z.object({
   status: z.enum(["active", "ready", "waiting", "levels", "fallback", "unavailable"]),
   busy: z.boolean(),
+  sounding: z.boolean(),
 })
 export function configuration(p: Prefs["duck"]) {
   return JSON.stringify({
@@ -22,15 +23,24 @@ export class Gate {
   since: number | undefined
   last = 0
   engaged = false
-  update(now: number, busy: boolean, p: Prefs["duck"]) {
-    if (busy) {
+  reset() {
+    this.since = undefined
+    this.engaged = false
+  }
+  update(now: number, busy: boolean, p: Prefs["duck"], sounding = busy) {
+    // A hold bridges dialogue gaps only after real playback has qualified.
+    if (!this.engaged) {
+      if (!busy || !sounding) {
+        this.since = undefined
+        return false
+      }
       this.since ??= now
-      this.last = now
-      if (now - this.since >= p.min) this.engaged = true
-    } else {
+      if (now - this.since < p.min) return false
+      this.engaged = true
       this.since = undefined
-      if (now - this.last >= p.delay) this.engaged = false
     }
+    if (busy) this.last = now
+    else if (now - this.last >= p.delay) this.engaged = false
     return this.engaged
   }
 }
@@ -57,10 +67,14 @@ export function observe(file: string, state: State, publish: () => void) {
     if (stopped) return
     last = performance.now()
     try {
-      const { status, busy } = report.parse(JSON.parse(line))
-      if (status === "unavailable") return notify(status)
-      notify(status, gate.update(last, busy, state.prefs.duck))
+      const { status, busy, sounding } = report.parse(JSON.parse(line))
+      if (status === "unavailable") {
+        gate.reset()
+        return notify(status)
+      }
+      notify(status, gate.update(last, busy, state.prefs.duck, sounding))
     } catch {
+      gate.reset()
       notify("unavailable")
     }
   })

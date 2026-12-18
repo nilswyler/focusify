@@ -79,10 +79,8 @@ func scan(excluded: [String]) -> Output? {
         let pid = pid_t(raw)
         let chain = family(pid)
         if chain.contains(owner) || chain.isEmpty { continue }
-        if !excluded.isEmpty {
-            let label = name(id, pid).lowercased()
-            if excluded.contains(where: { label.contains($0) }) { continue }
-        }
+        let label = name(id, pid).lowercased()
+        if isNotificationSource(label) || excluded.contains(where: { label.contains($0) }) { continue }
         active.processes.append(id)
         active.pids.formUnion(chain)
     }
@@ -98,6 +96,7 @@ struct Settings: Decodable {
 struct Report: Encodable, Equatable {
     let status: String
     let busy: Bool
+    let sounding: Bool
 
     func send() {
         if let data = try? JSONEncoder().encode(self) {
@@ -124,10 +123,10 @@ final class Monitor {
         guard let output = scan(excluded: settings.excluded) else {
             meter = nil
             ids = []
-            return Report(status: "unavailable", busy: false)
+            return Report(status: "unavailable", busy: false, sounding: false)
         }
         let busy = !output.processes.isEmpty
-        guard settings.levels else { return Report(status: "active", busy: busy) }
+        guard settings.levels else { return Report(status: "active", busy: busy, sounding: busy) }
 
         let device = busy ? number(AudioObjectID(kAudioObjectSystemObject),
                                    kAudioHardwarePropertyDefaultOutputDevice) : nil
@@ -137,7 +136,7 @@ final class Monitor {
             route = device
             if busy {
                 // Starting a tap can wait for the user's system permission decision.
-                Report(status: "waiting", busy: lastReport?.busy ?? false).send()
+                Report(status: "waiting", busy: lastReport?.busy ?? false, sounding: false).send()
                 lastReport = nil
                 started = ProcessInfo.processInfo.systemUptime
                 meter = LevelMeter(processes: ids)
@@ -156,7 +155,10 @@ final class Monitor {
         else if meter == nil { status = "fallback" }
         else if signal != nil && verified { status = "levels" }
         else { status = now - started < 1 ? "waiting" : "fallback" }
-        return Report(status: status, busy: active)
+        // Only current sound can start an interruption. A display assertion or
+        // the tail of a sound may keep an existing interruption active.
+        let sounding = busy && (signal == true || status == "fallback")
+        return Report(status: status, busy: active, sounding: sounding)
     }
 
     func step() {
