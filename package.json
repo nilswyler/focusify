@@ -39,7 +39,7 @@
     "@fontsource-variable/nunito": "^5.3.1",
     "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "1.66.1",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "electron": "45.8.2",
