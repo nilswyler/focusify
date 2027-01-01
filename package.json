@@ -33,7 +33,7 @@
   "productName": "Focusify",
   "private": true,
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@electron/fuses": "2.1.3",
     "@electron/packager": "^20.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
@@ -44,12 +44,12 @@
     "@types/react-dom": "^19.3.0",
     "electron": "45.8.2",
     "esbuild": "^0.28.2",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "5.9",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "zod": "^4.6.7"
   }
 }
